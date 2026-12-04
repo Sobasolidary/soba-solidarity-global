@@ -94,11 +94,14 @@
   const result = document.getElementById("result");
 
   function onVerified(token) {
-    turnstileToken = token;
-    testButton.disabled = false;
+  turnstileToken = token;
+  testButton.disabled = false;
+
+  if (!result.textContent.startsWith("HTTP Status:") &&
+      !result.textContent.startsWith("Test failed:")) {
     result.textContent = "Security verification completed.";
   }
-
+}
   function onExpired() {
     turnstileToken = null;
     testButton.disabled = true;
