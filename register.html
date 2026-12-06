@@ -1,131 +1,175 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
 
   <title>Register | SOBA Solidarity Global Group</title>
 
+  <!-- SSGG Registration Version 2.0 -->
+
   <link rel="stylesheet" href="css/style.css">
 
-<style>
-  .registration-container {
-    max-width: 780px;
-    margin: 45px auto;
-    padding: 35px;
-    background: #ffffff;
-    border-radius: 12px;
-    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.08);
-  }
-
-  .registration-container h2 {
-    color: #102a43;
-    font-size: 28px;
-    margin-bottom: 15px;
-  }
-
-  .registration-container h3 {
-    color: #155b87;
-    margin-top: 35px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #e1e7ed;
-  }
-
-  .registration-container label {
-    display: block;
-    margin-top: 16px;
-    margin-bottom: 6px;
-    font-weight: 600;
-    color: #243b53;
-  }
-
-  .registration-container input:not([type="checkbox"]),
-  .registration-container textarea {
-    display: block;
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    font-size: 15px;
-    box-sizing: border-box;
-  }
-
-  .registration-container input:focus,
-  .registration-container textarea:focus {
-    outline: 2px solid #155b87;
-    outline-offset: 1px;
-  }
-
-  .registration-container input[readonly] {
-    background: #f1f5f9;
-  }
-
-  .registration-container button {
-    background: #102a43;
-    color: white;
-    padding: 13px 22px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: bold;
-    margin-top: 22px;
-  }
-
-  .registration-container button:hover {
-    background: #155b87;
-  }
-
-  .registration-container button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  #verificationResult {
-    margin-top: 12px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .registration-notice {
-    margin-top: 30px;
-    padding: 20px;
-    background: #f3f6fa;
-    border-radius: 8px;
-  }
-
-  .registration-notice label {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-weight: normal;
-  }
-
-  .registration-notice input[type="checkbox"] {
-    margin-top: 5px;
-    flex-shrink: 0;
-  }
-
-  @media (max-width: 650px) {
+  <style>
     .registration-container {
-      margin: 15px;
-      padding: 20px;
+      max-width: 780px;
+      margin: 45px auto;
+      padding: 35px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.08);
     }
 
     .registration-container h2 {
-      font-size: 24px;
+      color: #102a43;
+      font-size: 28px;
+      margin-bottom: 15px;
     }
-  }
-</style>
 
+    .registration-container h3 {
+      color: #155b87;
+      margin-top: 35px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e1e7ed;
+    }
+
+    .registration-container label {
+      display: block;
+      margin-top: 16px;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #243b53;
+    }
+
+    .registration-container input:not([type="checkbox"]),
+    .registration-container select,
+    .registration-container textarea {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+
+    .registration-container input:focus,
+    .registration-container select:focus,
+    .registration-container textarea:focus {
+      outline: 2px solid #155b87;
+      outline-offset: 1px;
+    }
+
+    .registration-container input[readonly] {
+      background: #f1f5f9;
+    }
+
+    .registration-container button {
+      background: #102a43;
+      color: white;
+      padding: 13px 22px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 22px;
+    }
+
+    .registration-container button:hover {
+      background: #155b87;
+    }
+
+    .registration-container button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .registration-container fieldset {
+      border: none;
+      padding: 0;
+      margin: 0;
+      min-width: 0;
+    }
+
+    .registration-container fieldset:disabled {
+      opacity: 0.65;
+    }
+
+    .registration-notice {
+      margin-top: 30px;
+      padding: 20px;
+      background: #f3f6fa;
+      border-radius: 8px;
+    }
+
+    .registration-notice label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-weight: normal;
+    }
+
+    .registration-notice input[type="checkbox"] {
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .status-message {
+      margin-top: 12px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .status-success {
+      color: #166534;
+    }
+
+    .status-error {
+      color: #b91c1c;
+    }
+
+    .security-container {
+      margin-top: 20px;
+      min-height: 65px;
+    }
+
+    .testing-notice {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fed7aa;
+      padding: 15px;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+
+    .registration-fee {
+      font-size: 24px;
+      font-weight: bold;
+      color: #102a43;
+    }
+
+    @media (max-width: 650px) {
+      .registration-container {
+        margin: 15px;
+        padding: 20px;
+      }
+
+      .registration-container h2 {
+        font-size: 24px;
+      }
+    }
+  </style>
 </head>
 
 <body>
-
 
 <header class="soba-header">
   <div class="soba-header-inner">
 
     <div class="soba-brand">
+
       <img
         src="sasse-crest.png"
         alt="SASSE School Crest"
@@ -136,6 +180,7 @@
         <h1>SOBA Solidarity Global Group</h1>
         <p>One Brotherhood, One Support System.</p>
       </div>
+
     </div>
 
     <nav aria-label="Main navigation">
@@ -147,52 +192,105 @@
   </div>
 </header>
 
+<main>
 
-  <section class="registration-container">
+<section class="registration-container">
 
-    <h2>Membership Registration</h2>
+  <h2>Membership Registration</h2>
 
+  <p>
+    Welcome to SOBA Solidarity Global Group.
+    Please verify your Sasse alumni record
+    before completing your membership application.
+  </p>
+
+  <!-- CONTROLLED TESTING NOTICE -->
+
+  <div id="testingNotice" class="testing-notice">
+    <strong>Registration testing in progress</strong>
     <p>
-      Membership is available to verified Sasse alumni.
-      Please enter your class year and matriculation number
-      to verify your alumni record before completing registration.
+      Public membership registration is not yet open.
+      This page is currently undergoing controlled
+      system validation. Test submissions do not
+      create membership records.
     </p>
+  </div>
 
-    <form id="registrationForm">
+  <noscript>
+    JavaScript must be enabled to use this registration form.
+  </noscript>
 
-      <h3>Step 1 — Verify Sasse Alumni Record</h3>
+  <form id="registrationForm">
 
-      <label for="classYear">Class Year</label>
-      <input
-        type="number"
-        id="classYear"
-        name="classYear"
-        min="1939"
-        max="2100"
-        required
-      >
+    <!-- STEP 1 -->
 
-      <label for="matriculationNumber">
-        Matriculation Number
-      </label>
+    <h3>Step 1 — Verify Sasse Alumni Record</h3>
 
-      <input
-        type="text"
-        id="matriculationNumber"
-        name="matriculationNumber"
-        required
-      >
+    <label for="classYear">Class Year</label>
 
-      <button type="button" id="verifyButton">
-        Verify Alumni
-      </button>
+    <select id="classYear" name="classYear" required disabled>
+      <option value="">Select your class year</option>
+    </select>
 
-      <div id="verificationResult"></div>
+    <button
+      type="button"
+      id="loadClassYearsButton"
+      disabled
+    >
+      Load Class Years
+    </button>
 
+    <label for="alumniId">Select Your Name</label>
+
+    <select id="alumniId" name="alumniId" required disabled>
+      <option value="">Select your alumni record</option>
+    </select>
+
+    <button
+      type="button"
+      id="loadAlumniButton"
+      disabled
+    >
+      Load Alumni Records
+    </button>
+
+    <label for="matriculationNumber">
+      Matriculation Number
+    </label>
+
+    <input
+      type="text"
+      id="matriculationNumber"
+      name="matriculationNumber"
+      maxlength="100"
+      autocomplete="off"
+      required
+    >
+
+    <button type="button" id="verifyButton" disabled>
+      Verify Alumni Record
+    </button>
+
+    <div
+      id="lookupTurnstile"
+      class="security-container"
+    ></div>
+
+    <div
+      id="verificationResult"
+      class="status-message"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <!-- STEP 2 -->
+
+    <fieldset id="personalDetails" disabled>
 
       <h3>Step 2 — Personal Information</h3>
 
       <label for="fullName">Full Name</label>
+
       <input
         type="text"
         id="fullName"
@@ -202,6 +300,7 @@
       >
 
       <label for="dateOfBirth">Date of Birth</label>
+
       <input
         type="date"
         id="dateOfBirth"
@@ -210,130 +309,248 @@
       >
 
       <label for="email">Email Address</label>
+
       <input
         type="email"
         id="email"
         name="email"
+        maxlength="254"
+        autocomplete="email"
         required
       >
 
       <label for="phone">Phone Number</label>
+
       <input
         type="tel"
         id="phone"
         name="phone"
+        maxlength="50"
+        autocomplete="tel"
         required
       >
 
-      <label for="address">Address</label>
+      <label for="address">Residential Address</label>
+
       <textarea
         id="address"
         name="address"
         rows="3"
+        maxlength="1000"
+        autocomplete="street-address"
         required
       ></textarea>
 
+      <label for="city">City</label>
+
+      <input
+        type="text"
+        id="city"
+        name="city"
+        maxlength="150"
+        autocomplete="address-level2"
+        required
+      >
+
+      <label for="country">Country of Residence</label>
+
+      <input
+        type="text"
+        id="country"
+        name="country"
+        maxlength="150"
+        autocomplete="country-name"
+        required
+      >
+
+    </fieldset>
+
+    <!-- STEP 3 -->
+
+    <fieldset id="nextOfKinDetails" disabled>
 
       <h3>Step 3 — Next of Kin</h3>
 
       <label for="nextOfKinName">Full Name</label>
+
       <input
         type="text"
         id="nextOfKinName"
         name="nextOfKinName"
+        maxlength="250"
         required
       >
 
       <label for="relationship">Relationship</label>
-      <input
-        type="text"
+
+      <select
         id="relationship"
         name="relationship"
         required
       >
+        <option value="">Select relationship</option>
+        <option value="Spouse">Spouse</option>
+        <option value="Child">Child</option>
+        <option value="Parent">Parent</option>
+        <option value="Sibling">Sibling</option>
+        <option value="Other">Other</option>
+      </select>
 
       <label for="nextOfKinPhone">Phone Number</label>
+
       <input
         type="tel"
         id="nextOfKinPhone"
         name="nextOfKinPhone"
+        maxlength="50"
         required
       >
 
-      <label for="nextOfKinEmail">Email Address</label>
+      <label for="nextOfKinEmail">
+        Email Address (optional)
+      </label>
+
       <input
         type="email"
         id="nextOfKinEmail"
         name="nextOfKinEmail"
+        maxlength="254"
       >
 
-      <label for="nextOfKinAddress">Address</label>
+      <label for="nextOfKinAddress">
+        Address (optional)
+      </label>
+
       <textarea
         id="nextOfKinAddress"
         name="nextOfKinAddress"
         rows="3"
+        maxlength="1000"
       ></textarea>
 
+      <label for="nextOfKinCountry">
+        Country (optional)
+      </label>
 
-<div class="registration-notice">
-  <h3>Registration Fee and Membership Approval</h3>
+      <input
+        type="text"
+        id="nextOfKinCountry"
+        name="nextOfKinCountry"
+        maxlength="150"
+      >
 
-  <p>
-    The one-time registration fee is <strong>€50.00</strong>.
-    Your membership will become active only after
-    SASSE alumni verification, payment confirmation,
-    and administrator approval.
-  </p>
+    </fieldset>
 
-  <h3>Privacy and Data Protection</h3>
+    <!-- STEP 4 -->
 
-  <p>
-    SOBA Solidarity Global Group processes the information
-    provided in this form to verify eligibility,
-    administer membership, and maintain next-of-kin
-    contact details.
-  </p>
+    <fieldset id="registrationConfirmation" disabled>
 
-  <p>
-    Please provide next-of-kin information only where
-    you are authorized to share it.
-  </p>
+      <div class="registration-notice">
 
-  <label>
-    <input
-      type="checkbox"
-      id="privacyAcknowledgement"
-      name="privacyAcknowledgement"
-      required
-    >
-    I have read the information above and understand
-    how my registration information will be used.
-  </label>
-</div>
+        <h3>Step 4 — Registration Fee and Approval</h3>
 
-      <button type="submit">
+        <p class="registration-fee">€50.00</p>
+
+        <p>One-time individual membership registration fee.</p>
+
+        <p>
+          Membership becomes active only after:
+        </p>
+
+        <ol>
+          <li>Administrator identity verification.</li>
+          <li>Registration fee payment confirmation.</li>
+          <li>Administrator membership approval.</li>
+        </ol>
+
+        <p>
+          Do not make any payment during controlled
+          system testing.
+        </p>
+
+        <h3>Privacy and Data Protection</h3>
+
+        <p>
+          SOBA Solidarity Global Group processes the
+          information provided in this form to verify
+          eligibility, administer membership and
+          maintain next-of-kin contact details.
+        </p>
+
+        <p>
+          Please provide next-of-kin information only
+          where you are authorized to share it.
+        </p>
+
+        <label>
+          <input
+            type="checkbox"
+            id="privacyAcknowledgement"
+            name="privacyAcknowledgement"
+            required
+          >
+
+          I have read the information above and
+          understand how my registration information
+          will be used.
+        </label>
+
+      </div>
+
+      <div
+        id="registrationTurnstile"
+        class="security-container"
+      ></div>
+
+      <button
+        type="submit"
+        id="submitButton"
+        disabled
+      >
         Submit Registration
       </button>
 
-    </form>
+    </fieldset>
 
-  </section>
+    <div
+      id="registrationResult"
+      class="status-message"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+  </form>
+
+</section>
 
 </main>
 
 <footer>
-  <p>&copy; 2026 SOBA Solidarity Global Group</p>
+  <p>
+    &copy; 2026 SOBA Solidarity Global Group
+  </p>
 </footer>
 
-
 <!-- Supabase JavaScript Library -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+></script>
 
 <!-- Supabase Configuration -->
+
 <script src="js/config.js"></script>
 
 <!-- Registration Logic -->
+
 <script src="js/register.js"></script>
+
+<!-- Cloudflare Turnstile -->
+
+<script
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+  defer
+></script>
 
 </body>
 </html>
