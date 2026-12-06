@@ -2,7 +2,7 @@
 // =====================================================
 // SOBA SOLIDARITY GLOBAL GROUP
 // Secure Membership Registration
-// Version: 2.0
+// Version: 2.1
 // Scope: Individual SOBA Registration
 // =====================================================
 
@@ -44,6 +44,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const privacyAcknowledgement =
     $("privacyAcknowledgement");
+
+  const pilotAccessCodeInput = $("pilotAccessCode");
 
   let verifiedAlumni = null;
 
@@ -152,6 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
     verifiedAlumni = null;
 
     fullNameInput.value = "";
+    pilotAccessCodeInput.value = "";
 
     personalDetails.disabled = true;
     nextOfKinDetails.disabled = true;
@@ -983,6 +986,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
+    const pilotCode = pilotAccessCodeInput.value;
+    if (pilotCode && !/^[0-9a-f]{64}$/.test(pilotCode)) {
+      showStatus(registrationResult, "Invalid pilot access code format.", "error");
+      return;
+    }
+    if (pilotCode) payload.pilotAccessCode = pilotCode;
+    pilotAccessCodeInput.value = "";
+
     registrationToken = null;
 
     setBusy(true);
@@ -1031,11 +1042,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       // ===============================================
-      // PRODUCTION RESPONSE
+      // PILOT OR PRODUCTION RESPONSE
       // ===============================================
 
       if (
-        result.mode === "PRODUCTION" &&
+        ["PILOT", "PRODUCTION"].includes(result.mode) &&
+        result.dry_run === false &&
         result.registration_created === true &&
         result.registration_status === "pending" &&
         typeof result.membership_number === "string"
@@ -1095,6 +1107,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } finally {
 
+      delete payload.pilotAccessCode;
+      pilotAccessCodeInput.value = "";
       submitButton.textContent = "Submit Registration";
 
       resetRegistrationWidget();
