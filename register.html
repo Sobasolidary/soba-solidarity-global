@@ -8,7 +8,7 @@
 
   <title>Register | SOBA Solidarity Global Group</title>
 
-  <!-- SSGG Registration Version 2.0 -->
+  <!-- SSGG Registration Version 2.1 -->
 
   <link rel="stylesheet" href="css/style.css">
 
@@ -211,8 +211,9 @@
     <p>
       Public membership registration is not yet open.
       This page is currently undergoing controlled
-      system validation. Test submissions do not
-      create membership records.
+      system validation and restricted pilot registration.
+      TEST submissions do not create membership records.
+      Authorized PILOT submissions create real pending applications.
     </p>
   </div>
 
@@ -220,7 +221,7 @@
     JavaScript must be enabled to use this registration form.
   </noscript>
 
-  <form id="registrationForm">
+  <form id="registrationForm" method="post" autocomplete="off">
 
     <!-- STEP 1 -->
 
@@ -464,8 +465,8 @@
         </ol>
 
         <p>
-          Do not make any payment during controlled
-          system testing.
+          Do not make any payment during TEST mode.
+          Pilot applicants should await official payment instructions.
         </p>
 
         <h3>Privacy and Data Protection</h3>
@@ -496,6 +497,13 @@
         </label>
 
       </div>
+
+      <label for="pilotAccessCode">Pilot access code (invited applicants only)</label>
+      <input type="password" id="pilotAccessCode"
+             maxlength="64" minlength="64" pattern="[0-9a-f]{64}"
+             autocomplete="off" autocapitalize="none" spellcheck="false"
+             aria-describedby="pilotCodeHelp">
+      <p id="pilotCodeHelp">Leave blank for TEST submissions. Enter your confidential code only when invited by SSGG.</p>
 
       <div
         id="registrationTurnstile"
@@ -543,7 +551,7 @@
 
 <!-- Registration Logic -->
 
-<script src="js/register.js"></script>
+<script src="js/register.js?v=2.1"></script>
 
 <!-- Cloudflare Turnstile -->
 
