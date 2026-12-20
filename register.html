@@ -8,7 +8,7 @@
 
   <title>Register | SOBA Solidarity Global Group</title>
 
-  <!-- SSGG Registration Version 2.1 -->
+  <!-- SSGG Registration Version 2.4 -->
 
   <link rel="stylesheet" href="css/style.css">
 
@@ -150,6 +150,36 @@
       color: #102a43;
     }
 
+    .registration-container [hidden] {
+      display: none !important;
+    }
+
+    .registration-container .identity-confirmation {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .identity-confirmation input[type="checkbox"] {
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .field-help {
+      font-size: 14px;
+      color: #486581;
+      margin: 8px 0 12px;
+    }
+
+    .review-notice {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fed7aa;
+      padding: 12px;
+      border-radius: 6px;
+      margin: 12px 0;
+    }
+
     @media (max-width: 650px) {
       .registration-container {
         margin: 15px;
@@ -200,8 +230,9 @@
 
   <p>
     Welcome to SOBA Solidarity Global Group.
-    Please verify your Sasse alumni record
-    before completing your membership application.
+    Select your Sasse class year and alumni name.
+    Your masked matriculation number will be retrieved automatically.
+    Confirm your alumni selection before completing your membership application.
   </p>
 
   <!-- CONTROLLED TESTING NOTICE -->
@@ -214,6 +245,7 @@
       system validation and restricted pilot registration.
       TEST submissions do not create membership records.
       Authorized PILOT submissions create real pending applications.
+      This version tests individual SOBA registration only; family registration is being prepared.
     </p>
   </div>
 
@@ -225,7 +257,7 @@
 
     <!-- STEP 1 -->
 
-    <h3>Step 1 — Verify Sasse Alumni Record</h3>
+    <h3>Step 1 — Confirm Sasse Alumni Record</h3>
 
     <label for="classYear">Class Year</label>
 
@@ -256,20 +288,46 @@
     </button>
 
     <label for="matriculationNumber">
-      Matriculation Number
+      Matriculation Number (masked)
     </label>
 
     <input
       type="text"
       id="matriculationNumber"
-      name="matriculationNumber"
-      maxlength="100"
+      placeholder="Automatically retrieved"
       autocomplete="off"
-      required
+      aria-describedby="matriculationHelp"
+      readonly
     >
 
+    <p id="matriculationHelp" class="field-help">
+      Your matriculation number is automatically retrieved and masked for privacy.
+      You do not need to enter it yourself.
+    </p>
+
+    <div id="matriculationConflictNotice" class="review-notice"
+         role="status" aria-live="polite" hidden>
+      Your alumni record requires additional administrator review.
+      You may continue your registration.
+    </div>
+
+    <label class="identity-confirmation" for="alumniIdentityConfirmation">
+      <input type="checkbox" id="alumniIdentityConfirmation"
+             aria-describedby="identityConfirmationHelp" required disabled>
+      I confirm that I am the SOBA identified above.
+    </label>
+
+    <p id="identityConfirmationHelp" class="field-help">
+      Confirming your selection does not verify your identity.
+      Administrator identity verification is still required.
+    </p>
+
     <button type="button" id="verifyButton" disabled>
-      Verify Alumni Record
+      Confirm Alumni Record
+    </button>
+
+    <button type="button" id="retryAlumniLookupButton" hidden disabled>
+      Retry Alumni Lookup
     </button>
 
     <div
@@ -510,6 +568,10 @@
         class="security-container"
       ></div>
 
+      <button type="button" id="retryRegistrationSecurityButton" hidden disabled>
+        Retry Registration Security Check
+      </button>
+
       <button
         type="submit"
         id="submitButton"
@@ -519,6 +581,9 @@
       </button>
 
     </fieldset>
+
+    <div id="submissionGuard" class="review-notice" role="status"
+         aria-live="polite" hidden></div>
 
     <div
       id="registrationResult"
@@ -551,7 +616,7 @@
 
 <!-- Registration Logic -->
 
-<script src="js/register.js?v=2.1"></script>
+<script src="js/register.js?v=2.4"></script>
 
 <!-- Cloudflare Turnstile -->
 
