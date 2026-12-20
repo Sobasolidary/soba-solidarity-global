@@ -8,7 +8,7 @@
 
   <title>Register | SOBA Solidarity Global Group</title>
 
-  <!-- SSGG Registration Version 2.4 -->
+  <!-- SSGG Registration Version 2.5 -->
 
   <link rel="stylesheet" href="css/style.css">
 
@@ -180,6 +180,30 @@
       margin: 12px 0;
     }
 
+    .family-card {
+      border: 1px solid #d5e0e9 !important;
+      border-radius: 8px;
+      padding: 18px !important;
+      margin: 18px 0 !important;
+      background: #f8fafc;
+    }
+    .family-card legend { color: #155b87; font-weight: 700; padding: 0 6px; }
+    .family-card h4 { margin: 22px 0 8px; color: #243b53; }
+    .family-card .remove-family { background: transparent; color: #9a3412; border: 1px solid #f0cbb8; }
+    .family-check {
+      display: flex !important;
+      align-items: flex-start;
+      gap: 9px;
+      font-weight: normal !important;
+    }
+    .family-check input { flex-shrink: 0; margin-top: 5px; }
+    .family-fee-summary {
+      background: #fff;
+      border: 1px solid #d9e3eb;
+      border-radius: 8px;
+      padding: 14px;
+      margin: 14px 0;
+    }
     @media (max-width: 650px) {
       .registration-container {
         margin: 15px;
@@ -242,10 +266,9 @@
     <p>
       Public membership registration is not yet open.
       This page is currently undergoing controlled
-      system validation and restricted pilot registration.
-      TEST submissions do not create membership records.
-      Authorized PILOT submissions create real pending applications.
-      This version tests individual SOBA registration only; family registration is being prepared.
+      system validation of individual SOBA and family registration.
+      TEST submissions do not create membership records or request payment.
+      Use only authorized test data.
     </p>
   </div>
 
@@ -500,17 +523,118 @@
 
     </fieldset>
 
-    <!-- STEP 4 -->
+    <!-- STEP 4 — FAMILY REGISTRATION -->
+
+    <fieldset id="familyDetails" disabled>
+      <h3>Step 4 — Registration Type</h3>
+
+      <label for="registrationType">How would you like to register?</label>
+      <select id="registrationType" required>
+        <option value="individual_soba" selected>Individual SOBA — €50</option>
+        <option value="soba_family">SOBA with family members — €50 per person</option>
+      </select>
+      <p class="field-help">Eligible family members: spouse, children, parents and siblings. Every applicant has their own membership application and registration fee.</p>
+      <fieldset id="familyPanel" hidden disabled>
+        <div id="familyMembers"></div>
+        <button type="button" id="addFamilyMember" disabled>Add family member</button>
+        <p id="familyLimitHelp" class="field-help">Up to 20 relatives can be included in this initial application. Additional family members can be added later with administrator assistance.</p>
+        <label class="family-check">
+          <input type="checkbox" id="familyAuthorization" required>
+          I am authorized to provide these family members' information and to apply on their behalf. For children, I have the required parent or guardian authorization.
+        </label>
+      </fieldset>
+    </fieldset>
+
+    <template id="familyMemberTemplate">
+      <fieldset class="family-card" data-family-card>
+        <legend data-family-title>Family member</legend>
+        <label>Full name
+          <input type="text" data-field="full_name" required minlength="2" maxlength="250" autocomplete="off">
+        </label>
+        <label>Relationship to sponsoring SOBA
+          <select data-field="relationship" required>
+            <option value="">Select relationship</option>
+            <option value="spouse">Spouse</option>
+            <option value="child">Child</option>
+            <option value="parent">Parent</option>
+            <option value="sibling">Sibling</option>
+          </select>
+        </label>
+        <label>Date of birth
+          <input type="date" data-field="date_of_birth" required>
+        </label>
+        <div data-group="contact_choice" hidden>
+          <label class="family-check">
+            <input type="checkbox" data-field="use_sponsor_contact" disabled>
+            Use the sponsoring SOBA's email address and phone for this child.
+          </label>
+          <p class="field-help">Available for a child under 18 who does not have their own contact details.</p>
+        </div>
+        <fieldset data-group="contact_fields">
+          <label>Email address
+            <input type="email" data-field="email" required maxlength="254" autocomplete="off">
+          </label>
+          <label>Telephone number
+            <input type="tel" data-field="phone" required maxlength="50" autocomplete="off">
+          </label>
+        </fieldset>
+        <label class="family-check">
+          <input type="checkbox" data-field="use_sponsor_address">
+          Use the sponsoring SOBA's residential address.
+        </label>
+        <fieldset data-group="address_fields">
+          <label>Residential address
+            <textarea data-field="address" required maxlength="1000" rows="2"></textarea>
+          </label>
+          <label>City
+            <input type="text" data-field="city" required maxlength="150">
+          </label>
+          <label>Country of residence
+            <input type="text" data-field="country" required maxlength="150">
+          </label>
+        </fieldset>
+        <h4>Next of kin</h4>
+        <label class="family-check">
+          <input type="checkbox" data-field="use_sponsor_as_nok">
+          Use the sponsoring SOBA as this family member's next of kin.
+        </label>
+        <fieldset data-group="nok_fields">
+          <label>Next-of-kin full name
+            <input type="text" data-field="nok_name" required minlength="2" maxlength="250">
+          </label>
+          <label>Next-of-kin relationship
+            <input type="text" data-field="nok_relationship" required maxlength="100">
+          </label>
+          <label>Next-of-kin phone
+            <input type="tel" data-field="nok_phone" required maxlength="50">
+          </label>
+          <label>Next-of-kin email (optional)
+            <input type="email" data-field="nok_email" maxlength="254">
+          </label>
+          <label>Next-of-kin address (optional)
+            <textarea data-field="nok_address" maxlength="1000" rows="2"></textarea>
+          </label>
+          <label>Next-of-kin country (optional)
+            <input type="text" data-field="nok_country" maxlength="150">
+          </label>
+        </fieldset>
+        <button type="button" class="remove-family" data-remove-family>Remove family member</button>
+      </fieldset>
+    </template>
+
+    <!-- STEP 5 -->
 
     <fieldset id="registrationConfirmation" disabled>
 
       <div class="registration-notice">
 
-        <h3>Step 4 — Registration Fee and Approval</h3>
+        <h3>Step 5 — Registration Fee and Approval</h3>
 
-        <p class="registration-fee">€50.00</p>
-
-        <p>One-time individual membership registration fee.</p>
+        <div class="family-fee-summary" role="status" aria-live="polite">
+          <p id="feeBreakdown">1 applicant × €50.00</p>
+          <p class="registration-fee" id="registrationFeeTotal">€50.00</p>
+        </div>
+        <p>One-time registration fee of €50 per person, including children. The amount shown is informational during TEST mode.</p>
 
         <p>
           Membership becomes active only after:
@@ -524,7 +648,6 @@
 
         <p>
           Do not make any payment during TEST mode.
-          Pilot applicants should await official payment instructions.
         </p>
 
         <h3>Privacy and Data Protection</h3>
@@ -537,8 +660,9 @@
         </p>
 
         <p>
-          Please provide next-of-kin information only
-          where you are authorized to share it.
+          Please provide family and next-of-kin information only
+          where you are authorized to share it. Use authorized test details
+          during this controlled validation.
         </p>
 
         <label>
@@ -555,13 +679,6 @@
         </label>
 
       </div>
-
-      <label for="pilotAccessCode">Pilot access code (invited applicants only)</label>
-      <input type="password" id="pilotAccessCode"
-             maxlength="64" minlength="64" pattern="[0-9a-f]{64}"
-             autocomplete="off" autocapitalize="none" spellcheck="false"
-             aria-describedby="pilotCodeHelp">
-      <p id="pilotCodeHelp">Leave blank for TEST submissions. Enter your confidential code only when invited by SSGG.</p>
 
       <div
         id="registrationTurnstile"
@@ -616,7 +733,7 @@
 
 <!-- Registration Logic -->
 
-<script src="js/register.js?v=2.4"></script>
+<script src="js/register.js?v=2.5"></script>
 
 <!-- Cloudflare Turnstile -->
 
