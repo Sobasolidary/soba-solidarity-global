@@ -2,8 +2,8 @@
 // =====================================================
 // SOBA SOLIDARITY GLOBAL GROUP
 // Secure Membership Registration
-// Version: 2.4
-// Scope: Individual SOBA Registration
+// Version: 2.5 (TEST-only)
+// Scope: Individual and initial SOBA family registration
 // =====================================================
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -45,7 +45,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const privacyAcknowledgement =
     $("privacyAcknowledgement");
 
-  const pilotAccessCodeInput = $("pilotAccessCode");
+  const familyDetails = $("familyDetails");
+  const registrationTypeInput = $("registrationType");
+  const familyPanel = $("familyPanel");
+  const familyMembersContainer = $("familyMembers");
+  const familyTemplate = $("familyMemberTemplate");
+  const addFamilyButton = $("addFamilyMember");
+  const familyAuthorization = $("familyAuthorization");
+  const feeBreakdown = $("feeBreakdown");
+  const registrationFeeTotal = $("registrationFeeTotal");
+  const MAX_FAMILY_MEMBERS = 20;
+  const FEE_PER_MEMBER = 50;
+  let familyCards = [];
+  if (![familyDetails, registrationTypeInput, familyPanel, familyMembersContainer,
+        familyTemplate, addFamilyButton, familyAuthorization, feeBreakdown, registrationFeeTotal].every(Boolean)) {
+    if (verificationResult) verificationResult.textContent = "Registration interface version mismatch. Please refresh or contact administration.";
+    return;
+  }
 
   const identityCheckbox = $("alumniIdentityConfirmation");
   const conflictNotice = $("matriculationConflictNotice");
@@ -159,6 +175,155 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function familyMode() {
+    return registrationTypeInput.value === "soba_family";
+  }
+
+  function minorChild(card) {
+    const dob = card.fields.date_of_birth.value;
+    if (card.fields.relationship.value !== "child" || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return false;
+    const parsed = new Date(dob + "T00:00:00Z");
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dob) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    if (dob > today) return false;
+    const age = Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) -
+      (today.slice(5) < dob.slice(5) ? 1 : 0);
+    return age >= 0 && age < 18;
+  }
+
+  function syncFamilyCard(card) {
+    const eligible = minorChild(card);
+    card.groups.contact_choice.hidden = !eligible;
+    card.fields.use_sponsor_contact.disabled = !eligible;
+    if (!eligible) card.fields.use_sponsor_contact.checked = false;
+
+    const shared = [
+      [card.groups.contact_fields, card.fields.use_sponsor_contact.checked],
+      [card.groups.address_fields, card.fields.use_sponsor_address.checked],
+      [card.groups.nok_fields, card.fields.use_sponsor_as_nok.checked]
+    ];
+    for (const [section, reuse] of shared) {
+      section.hidden = reuse;
+      section.disabled = reuse;
+    }
+  }
+
+  function clearFamilyDetails() {
+    familyCards = [];
+    familyMembersContainer.replaceChildren();
+    registrationTypeInput.value = "individual_soba";
+    familyAuthorization.checked = false;
+  }
+
+  function addFamilyMember() {
+    if (busy || registrationOutcomeUncertain || !confirmedAlumni ||
+        !familyMode() || familyCards.length >= MAX_FAMILY_MEMBERS) return;
+    const root = familyTemplate.content.cloneNode(true).querySelector("[data-family-card]");
+    const fields = {};
+    for (const name of ["full_name", "relationship", "date_of_birth", "use_sponsor_contact",
+       "email", "phone", "use_sponsor_address", "address", "city", "country",
+       "use_sponsor_as_nok", "nok_name", "nok_relationship", "nok_phone",
+       "nok_email", "nok_address", "nok_country"]) {
+      fields[name] = root.querySelector('[data-field="' + name + '"]');
+    }
+    const groups = {};
+    for (const name of ["contact_choice", "contact_fields", "address_fields", "nok_fields"]) {
+      groups[name] = root.querySelector('[data-group="' + name + '"]');
+    }
+    const card = { root, fields, groups, title: root.querySelector("[data-family-title]"),
+      remove: root.querySelector("[data-remove-family]") };
+    fields.date_of_birth.max = new Date().toISOString().slice(0, 10);
+    for (const field of [fields.relationship, fields.date_of_birth, fields.use_sponsor_contact,
+       fields.use_sponsor_address, fields.use_sponsor_as_nok]) {
+      field.addEventListener("change", () => {
+        if (busy || registrationOutcomeUncertain) return;
+        syncFamilyCard(card);
+        updateButtons();
+      });
+    }
+    card.remove.addEventListener("click", () => {
+      if (busy || registrationOutcomeUncertain || !familyMode()) return;
+      familyCards = familyCards.filter(item => item !== card);
+      root.remove();
+      familyAuthorization.checked = false;
+      updateButtons();
+    });
+    familyCards.push(card);
+    familyMembersContainer.appendChild(root);
+    familyAuthorization.checked = false;
+    syncFamilyCard(card);
+    updateButtons();
+  }
+
+  function updateFamilyUI() {
+    const active = familyMode();
+    const locked = busy || registrationOutcomeUncertain || !confirmedAlumni;
+    familyDetails.disabled = locked;
+    familyPanel.hidden = !active;
+    familyPanel.disabled = !active || locked;
+    familyAuthorization.disabled = !active || locked;
+    addFamilyButton.disabled = !active || locked || familyCards.length >= MAX_FAMILY_MEMBERS;
+    const total = 1 + (active ? familyCards.length : 0);
+    feeBreakdown.textContent = total + (total === 1 ? " applicant" : " applicants") + " × €50.00";
+    registrationFeeTotal.textContent = "€" + (total * FEE_PER_MEMBER).toFixed(2);
+    familyCards.forEach((card, index) => {
+      card.title.textContent = "Family member " + (index + 1);
+      card.remove.disabled = locked || !active;
+      syncFamilyCard(card);
+    });
+  }
+
+  function collectFamilyMembers(principal) {
+    if (!familyMode()) return [];
+    if (!familyAuthorization.checked || familyCards.length < 1 || familyCards.length > MAX_FAMILY_MEMBERS) {
+      throw new Error("Add at least one family member and confirm that you are authorized to apply for them.");
+    }
+    const keyOf = (name, dob) => JSON.stringify([name.trim().toLowerCase(), dob]);
+    const seen = new Set([keyOf(principal.full_name, principal.date_of_birth)]);
+    return familyCards.map(card => {
+      const f = card.fields;
+      const member = {
+        full_name: f.full_name.value.trim(),
+        relationship: f.relationship.value,
+        date_of_birth: f.date_of_birth.value,
+        use_sponsor_contact: f.use_sponsor_contact.checked,
+        use_sponsor_address: f.use_sponsor_address.checked,
+        use_sponsor_as_nok: f.use_sponsor_as_nok.checked
+      };
+      if (!["spouse","child","parent","sibling"].includes(member.relationship)) throw new Error("Select an eligible relationship.");
+      if (member.use_sponsor_contact && !minorChild(card)) throw new Error("Sponsor contact reuse is available only for children under 18.");
+      const key = keyOf(member.full_name, member.date_of_birth);
+      if (seen.has(key)) throw new Error("Duplicate applicant in the registration group.");
+      seen.add(key);
+      if (!member.use_sponsor_contact) {
+        member.email = f.email.value.trim().toLowerCase();
+        member.phone = f.phone.value.trim();
+      }
+      if (!member.use_sponsor_address) {
+        member.address = f.address.value.trim();
+        member.city = f.city.value.trim();
+        member.country = f.country.value.trim();
+      }
+      if (!member.use_sponsor_as_nok) {
+        member.next_of_kin = {
+          full_name: f.nok_name.value.trim(), relationship: f.nok_relationship.value.trim(),
+          phone: f.nok_phone.value.trim(), email: f.nok_email.value.trim(),
+          address: f.nok_address.value.trim(), country: f.nok_country.value.trim()
+        };
+      }
+      return member;
+    });
+  }
+
+  registrationTypeInput.addEventListener("change", () => {
+    if (busy || registrationOutcomeUncertain || !confirmedAlumni) return;
+    familyAuthorization.checked = false;
+    if (familyMode() && familyCards.length === 0) addFamilyMember();
+    updateButtons();
+  });
+  addFamilyButton.addEventListener("click", addFamilyMember);
+  familyAuthorization.addEventListener("change", updateButtons);
+
   function updateButtons() {
 
     const blocked = cooldownActive();
@@ -189,7 +354,8 @@ document.addEventListener("DOMContentLoaded", () => {
       !confirmedAlumni ||
       !identityCheckbox.checked ||
       !registrationToken ||
-      !privacyAcknowledgement.checked;
+      !privacyAcknowledgement.checked ||
+      (familyMode() && (!familyAuthorization.checked || familyCards.length === 0));
 
     classYearInput.disabled =
       busy || locked || classYearInput.options.length <= 1;
@@ -198,6 +364,7 @@ document.addEventListener("DOMContentLoaded", () => {
       busy || locked || alumniInput.options.length <= 1;
 
     matriculationInput.readOnly = true;
+    updateFamilyUI();
   }
 
   function setBusy(value) {
@@ -226,6 +393,7 @@ document.addEventListener("DOMContentLoaded", () => {
     matriculationInput.value = "";
     conflictNotice.hidden = true;
     clearApplicantFields();
+    clearFamilyDetails();
     revokeConfirmation();
   }
 
@@ -241,7 +409,6 @@ document.addEventListener("DOMContentLoaded", () => {
     confirmedAlumni = null;
 
     fullNameInput.value = "";
-    pilotAccessCodeInput.value = "";
 
     personalDetails.disabled = true;
     nextOfKinDetails.disabled = true;
@@ -984,9 +1151,14 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    if (!["individual_soba", "soba_family"].includes(registrationTypeInput.value)) {
+      showStatus(registrationResult, "Select a valid registration type.", "error");
+      return;
+    }
+
     const payload = {
 
-      registrationType: "individual_soba",
+      registrationType: registrationTypeInput.value,
 
       alumniIdentityConfirmation: true,
 
@@ -1046,13 +1218,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
-    const pilotCode = pilotAccessCodeInput.value;
-    if (pilotCode && !/^[0-9a-f]{64}$/.test(pilotCode)) {
-      showStatus(registrationResult, "Invalid pilot access code format.", "error");
+    try {
+      payload.familyMembers = collectFamilyMembers(payload.principal);
+      if (familyMode()) payload.familyAuthorization = true;
+    } catch (error) {
+      showStatus(registrationResult, error.message, "error");
       return;
     }
-    if (pilotCode) payload.pilotAccessCode = pilotCode;
-    pilotAccessCodeInput.value = "";
+    const expectedCount = 1 + payload.familyMembers.length;
+    const expectedFee = expectedCount * FEE_PER_MEMBER;
 
     registrationToken = null;
 
@@ -1075,97 +1249,32 @@ document.addEventListener("DOMContentLoaded", () => {
         payload
       );
 
-      if (result.registration_type !== "individual_soba" ||
-          result.registration_fee !== 50 || result.currency !== "EUR") {
-        throw new Error("Unexpected registration fee, currency or type.");
+      if (result.registration_type !== payload.registrationType ||
+          result.total_members !== expectedCount ||
+          result.family_member_count !== expectedCount - 1 ||
+          result.registration_fee_per_member !== FEE_PER_MEMBER ||
+          result.total_registration_fee !== expectedFee ||
+          result.registration_fee !== expectedFee ||
+          result.currency !== "EUR" ||
+          result.mode !== "TEST" ||
+          result.dry_run !== true ||
+          result.alumni_matched !== true ||
+          result.registration_created !== false) {
+        throw new Error("Unexpected registration response or fee.");
       }
 
-      // ===============================================
-      // TEST MODE RESPONSE
-      // ===============================================
-
-      if (
-        result.mode === "TEST" &&
-        result.dry_run === true &&
-        result.alumni_matched === true &&
-        result.registration_created === false
-      ) {
-
-        writeTabFlag(unresolvedKey, null);
-        showStatus(
-          registrationResult,
-          "TEST SUCCESS: Registration validation completed. No membership record was created. No payment is required.",
-          "success"
-        );
-
-        alert(
-          "SSGG CONTROLLED REGISTRATION TEST\n\n" +
-          "Registration validation successful.\n\n" +
-          "Alumni record matched.\n" +
-          "No membership record created.\n" +
-          "No registration fee is payable.\n" +
-          "No registration email has been queued."
-        );
-
-        return;
-      }
-
-      // ===============================================
-      // PILOT OR PRODUCTION RESPONSE
-      // ===============================================
-
-      if (
-        ["PILOT", "PRODUCTION"].includes(result.mode) &&
-        result.dry_run === false &&
-        result.registration_created === true &&
-        result.registration_status === "pending" &&
-        typeof result.membership_number === "string" &&
-        result.membership_number.trim().length > 0
-      ) {
-
-        writeTabFlag(unresolvedKey, null);
-        const membershipNumber =
-          result.membership_number;
-
-        form.reset();
-
-        lockRegistration();
-
-        resetSelect(
-          alumniInput,
-          "Select your alumni record"
-        );
-
-        showStatus(
-          verificationResult,
-          "Registration completed."
-        );
-
-        showStatus(
-          registrationResult,
-          "Registration received. Membership reference: " +
-          membershipNumber +
-          ". Your membership is pending approval.",
-          "success"
-        );
-
-        alert(
-          "SOBA SOLIDARITY GLOBAL GROUP\n\n" +
-          "Your registration has been received.\n\n" +
-          "Membership reference: " +
-          membershipNumber +
-          "\n\n" +
-          "Registration fee: EUR 50.00. Await official payment instructions.\n\n" +
-          "Your application is pending identity verification, " +
-          "payment confirmation and administrator approval."
-        );
-
-        return;
-      }
-
-      throw new Error(
-        "Registration outcome could not be confirmed. Contact the administration before retrying."
-      );
+      writeTabFlag(unresolvedKey, null);
+      showStatus(registrationResult,
+        "TEST SUCCESS: " + expectedCount + (expectedCount === 1 ? " applicant" : " applicants") +
+        " validated. Registration fee: €" + expectedFee.toFixed(2) +
+        " (not payable in TEST). No membership records were created.", "success");
+      alert("SSGG CONTROLLED REGISTRATION TEST\n\n" +
+        "Registration validation successful.\n" +
+        "Alumni record matched.\n" +
+        "Applicants: " + expectedCount + "\n" +
+        "Registration fee: EUR " + expectedFee.toFixed(2) + " (not payable).\n" +
+        "No membership records created.\n" +
+        "No registration email has been queued.");
 
     } catch (error) {
 
@@ -1182,9 +1291,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } finally {
 
-      delete payload.pilotAccessCode;
-      pilotAccessCodeInput.value = "";
-      submitButton.textContent = "Submit Registration";
+        submitButton.textContent = "Submit Registration";
 
       if (!registrationOutcomeUncertain) resetRegistrationWidget();
 
