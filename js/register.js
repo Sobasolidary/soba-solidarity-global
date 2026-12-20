@@ -2,7 +2,7 @@
 // =====================================================
 // SOBA SOLIDARITY GLOBAL GROUP
 // Secure Membership Registration
-// Version: 2.1
+// Version: 2.4
 // Scope: Individual SOBA Registration
 // =====================================================
 
@@ -47,7 +47,46 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const pilotAccessCodeInput = $("pilotAccessCode");
 
-  let verifiedAlumni = null;
+  const identityCheckbox = $("alumniIdentityConfirmation");
+  const conflictNotice = $("matriculationConflictNotice");
+  const retryButton = $("retryAlumniLookupButton");
+  if (!identityCheckbox || !conflictNotice || !retryButton || !matriculationInput?.readOnly) {
+    if (verificationResult) verificationResult.textContent = "Registration interface version mismatch. Please refresh or contact administration.";
+    return;
+  }
+  let selectedAlumni = null;
+  let confirmedAlumni = null;
+  let pendingAlumniLookup = null;
+  let lookupGeneration = 0;
+  let retryAvailable = false;
+  let registrationGeneration = 0;
+  // Both endpoints are subject to database rate limiting. Keep the
+  // cooldown and unresolved-outcome flag across refreshes in this tab.
+  const cooldownKey = "ssgg.registration.cooldown.v2";
+  const unresolvedKey = "ssgg.registration.unresolved.v2";
+  function readTabFlag(key) {
+    try { return window.sessionStorage.getItem(key); } catch { return null; }
+  }
+  function writeTabFlag(key, value) {
+    try {
+      if (value === null) window.sessionStorage.removeItem(key);
+      else window.sessionStorage.setItem(key, String(value));
+    } catch { /* in-memory protection remains active */ }
+  }
+  const savedCooldown = Number(readTabFlag(cooldownKey));
+  let lookupBlockedUntil = Number.isFinite(savedCooldown) &&
+    savedCooldown <= 8640000000000000 ? Math.max(0, savedCooldown) : 0;
+  let cooldownTimer = null;
+  let registrationOutcomeUncertain = readTabFlag(unresolvedKey) === "1";
+  const submissionGuard = $("submissionGuard");
+  if (!submissionGuard) {
+    showStatus(verificationResult, "Registration interface version mismatch. Please refresh or contact administration.", "error");
+    return;
+  }
+  const UNCERTAIN_MESSAGE = "A registration outcome could not be confirmed or an application may already exist. Do not resubmit, even after refreshing. Contact SSGG administration to check the application before attempting another registration.";
+  let registrationSecurityFailed = false;
+  const securityRetryButton = $("retryRegistrationSecurityButton");
+  if (!securityRetryButton) return;
 
   let lookupWidgetId = null;
   let registrationWidgetId = null;
@@ -101,10 +140,36 @@ document.addEventListener("DOMContentLoaded", () => {
   // FORM STATE MANAGEMENT
   // ===================================================
 
+  function cooldownActive() {
+    return Date.now() < lookupBlockedUntil;
+  }
+
+  function scheduleCooldown() {
+    clearTimeout(cooldownTimer);
+    const remaining = lookupBlockedUntil - Date.now();
+    if (remaining > 0) {
+      // Re-arm if a very long Retry-After exceeds the browser timer range.
+      cooldownTimer = setTimeout(() => {
+        updateButtons();
+        scheduleCooldown();
+      }, Math.min(remaining + 25, 2147483647));
+    } else {
+      lookupBlockedUntil = 0;
+      writeTabFlag(cooldownKey, null);
+    }
+  }
+
   function updateButtons() {
 
+    const blocked = cooldownActive();
+    const locked = registrationOutcomeUncertain;
+    submissionGuard.hidden = !locked && !blocked;
+    submissionGuard.textContent = locked ? UNCERTAIN_MESSAGE : blocked
+      ? "Too many requests. Please wait until the cooldown ends before retrying. Do not refresh to bypass the wait."
+      : "";
+
     const lookupAvailable =
-      securityReady && Boolean(lookupToken) && !busy;
+      securityReady && Boolean(lookupToken) && !busy && !blocked && !locked;
 
     loadClassYearsButton.disabled =
       !lookupAvailable;
@@ -112,25 +177,27 @@ document.addEventListener("DOMContentLoaded", () => {
     loadAlumniButton.disabled =
       !lookupAvailable || !classYearInput.value;
 
-    verifyButton.disabled =
-      !lookupAvailable ||
-      !classYearInput.value ||
-      !alumniInput.value ||
-      !matriculationInput.value.trim();
+    identityCheckbox.disabled = busy || locked || !selectedAlumni;
+    verifyButton.disabled = busy || locked || !selectedAlumni || !identityCheckbox.checked || Boolean(confirmedAlumni);
+    retryButton.hidden = !retryAvailable;
+    retryButton.disabled = busy || locked || !retryAvailable || blocked;
+    securityRetryButton.hidden = !registrationSecurityFailed;
+    securityRetryButton.disabled = busy || locked || blocked || !confirmedAlumni || !registrationSecurityFailed;
 
     submitButton.disabled =
-      busy ||
-      !verifiedAlumni ||
+      busy || blocked || locked ||
+      !confirmedAlumni ||
+      !identityCheckbox.checked ||
       !registrationToken ||
       !privacyAcknowledgement.checked;
 
     classYearInput.disabled =
-      busy || classYearInput.options.length <= 1;
+      busy || locked || classYearInput.options.length <= 1;
 
     alumniInput.disabled =
-      busy || alumniInput.options.length <= 1;
+      busy || locked || alumniInput.options.length <= 1;
 
-    matriculationInput.disabled = busy;
+    matriculationInput.readOnly = true;
   }
 
   function setBusy(value) {
@@ -138,20 +205,40 @@ document.addEventListener("DOMContentLoaded", () => {
     busy = value;
 
     personalDetails.disabled =
-      busy || !verifiedAlumni;
+      busy || registrationOutcomeUncertain || !confirmedAlumni;
 
     nextOfKinDetails.disabled =
-      busy || !verifiedAlumni;
+      busy || registrationOutcomeUncertain || !confirmedAlumni;
 
     registrationConfirmation.disabled =
-      busy || !verifiedAlumni;
+      busy || registrationOutcomeUncertain || !confirmedAlumni;
 
     updateButtons();
+    if (!busy) void runPendingLookup();
   }
 
   function lockRegistration() {
+    lookupGeneration++;
+    pendingAlumniLookup = null;
+    selectedAlumni = null;
+    retryAvailable = false;
+    identityCheckbox.checked = false;
+    matriculationInput.value = "";
+    conflictNotice.hidden = true;
+    clearApplicantFields();
+    revokeConfirmation();
+  }
 
-    verifiedAlumni = null;
+  function clearApplicantFields() {
+    for (const section of [personalDetails, nextOfKinDetails]) {
+      for (const field of section.querySelectorAll("input, select, textarea")) field.value = "";
+    }
+  }
+
+  function revokeConfirmation() {
+    registrationGeneration++;
+    registrationSecurityFailed = false;
+    confirmedAlumni = null;
 
     fullNameInput.value = "";
     pilotAccessCodeInput.value = "";
@@ -169,7 +256,7 @@ document.addEventListener("DOMContentLoaded", () => {
       window.turnstile
     ) {
 
-      window.turnstile.remove(registrationWidgetId);
+      try { window.turnstile.remove(registrationWidgetId); } catch { /* callbacks invalidated */ }
 
       registrationWidgetId = null;
     }
@@ -183,7 +270,7 @@ document.addEventListener("DOMContentLoaded", () => {
     nextOfKinDetails.disabled = false;
     registrationConfirmation.disabled = false;
 
-    renderRegistrationWidget();
+    startRegistrationSecurity();
 
     updateButtons();
   }
@@ -228,7 +315,7 @@ document.addEventListener("DOMContentLoaded", () => {
       window.turnstile
     ) {
 
-      window.turnstile.reset(registrationWidgetId);
+      try { window.turnstile.reset(registrationWidgetId); } catch { registrationSecurityFailure(); }
     }
 
     updateButtons();
@@ -248,22 +335,24 @@ document.addEventListener("DOMContentLoaded", () => {
           lookupToken = token;
 
           updateButtons();
+          void runPendingLookup();
         },
 
         "expired-callback": () => {
 
           lookupToken = null;
-
+          if (pendingAlumniLookup) showStatus(verificationResult, "Waiting for a fresh security check.");
           updateButtons();
         },
 
         "error-callback": () => {
 
           lookupToken = null;
+          if (pendingAlumniLookup) { pendingAlumniLookup = null; retryAvailable = true; }
 
           showStatus(
             verificationResult,
-            "Security verification failed. Please refresh the page.",
+            "Security verification failed. Retry the lookup or refresh the page.",
             "error"
           );
 
@@ -272,6 +361,35 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     );
   }
+
+  function registrationSecurityFailure() {
+    registrationGeneration++;
+    registrationToken = null;
+    registrationSecurityFailed = true;
+    const old = registrationWidgetId;
+    registrationWidgetId = null;
+    if (old !== null) {
+      try { window.turnstile.remove(old); } catch { /* old callbacks invalidated */ }
+    }
+    $("registrationTurnstile").replaceChildren();
+    showStatus(registrationResult, "Registration security unavailable. Retry the security check before submitting.", "error");
+    updateButtons();
+  }
+
+  function startRegistrationSecurity() {
+    if (!confirmedAlumni) return;
+    registrationSecurityFailed = false;
+    try {
+      if (!window.turnstile || typeof window.turnstile.render !== "function") throw new Error("Security unavailable");
+      renderRegistrationWidget();
+      if (registrationWidgetId == null) throw new Error("Security widget unavailable");
+    } catch { registrationSecurityFailure(); }
+    updateButtons();
+  }
+
+  securityRetryButton.addEventListener("click", () => {
+    if (!busy && !registrationOutcomeUncertain && !cooldownActive() && confirmedAlumni && registrationSecurityFailed) startRegistrationSecurity();
+  });
 
   function renderRegistrationWidget() {
 
@@ -282,7 +400,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    registrationWidgetId = window.turnstile.render(
+    const generation = registrationGeneration;
+    const widgetId = window.turnstile.render(
       "#registrationTurnstile",
       {
         sitekey: TURNSTILE_SITE_KEY,
@@ -291,6 +410,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         callback: token => {
 
+          if (generation !== registrationGeneration || !confirmedAlumni) return;
           registrationToken = token;
 
           updateButtons();
@@ -298,6 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         "expired-callback": () => {
 
+          if (generation !== registrationGeneration || !confirmedAlumni) return;
           registrationToken = null;
 
           updateButtons();
@@ -305,18 +426,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         "error-callback": () => {
 
-          registrationToken = null;
-
-          showStatus(
-            registrationResult,
-            "Security verification failed. Please try again.",
-            "error"
-          );
-
-          updateButtons();
+          if (generation !== registrationGeneration || !confirmedAlumni) return;
+          registrationSecurityFailure();
         }
       }
     );
+    if (generation === registrationGeneration) registrationWidgetId = widgetId;
+    else { try { window.turnstile.remove(widgetId); } catch {} }
   }
 
   async function initializeSecurity() {
@@ -401,6 +517,18 @@ document.addEventListener("DOMContentLoaded", () => {
         cache: "no-store"
       });
 
+      if (response.status === 429) {
+        const raw = response.headers.get("Retry-After");
+        const seconds = raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+        const date = raw ? Date.parse(raw) : NaN;
+        const delay = Math.max(60000, Number.isFinite(seconds) ? seconds * 1000 : Number.isFinite(date) ? date - Date.now() : 0);
+        lookupBlockedUntil = Math.max(lookupBlockedUntil, Math.min(Date.now() + delay, 8640000000000000));
+        pendingAlumniLookup = null;
+        writeTabFlag(cooldownKey, lookupBlockedUntil);
+        scheduleCooldown();
+        updateButtons();
+        throw Object.assign(new Error("Too many requests. Wait for the cooldown to end before retrying."), { status: 429, safeRejection: true });
+      }
       let result;
 
       try {
@@ -409,9 +537,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       } catch {
 
-        throw new Error(
+        throw Object.assign(new Error(
           "Invalid server response. Please contact the SSGG administration."
-        );
+        ), { status: response.status });
       }
 
       if (
@@ -419,11 +547,17 @@ document.addEventListener("DOMContentLoaded", () => {
         result?.success !== true
       ) {
 
-        throw new Error(
+        throw Object.assign(new Error(
           typeof result?.error === "string"
             ? result.error
             : "Unable to complete the request."
-        );
+        ), {
+          status: response.status,
+          // Only the explicit pre-write rejection responses in V1.2
+          // permit correction and another manual attempt.
+          safeRejection: result?.success === false &&
+            [400, 403, 405, 413, 415, 422].includes(response.status)
+        });
       }
 
       return result;
@@ -451,6 +585,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function alumniLookup(action, parameters = {}) {
 
+    if (registrationOutcomeUncertain || cooldownActive()) {
+      throw new Error("Alumni lookup temporarily unavailable.");
+    }
     if (!lookupToken) {
 
       throw new Error(
@@ -489,7 +626,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadClassYears() {
 
-    if (busy) return;
+    if (busy || registrationOutcomeUncertain || cooldownActive()) return;
 
     lockRegistration();
 
@@ -576,7 +713,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadAlumniRecords() {
 
-    if (busy) return;
+    if (busy || registrationOutcomeUncertain || cooldownActive()) return;
 
     const classYear = Number(classYearInput.value);
 
@@ -654,7 +791,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       showStatus(
         verificationResult,
-        "Select your name and enter your matriculation number.",
+        "Select your name to retrieve your masked matriculation number.",
         "success"
       );
 
@@ -676,178 +813,98 @@ document.addEventListener("DOMContentLoaded", () => {
   // VERIFY ALUMNI RECORD
   // ===================================================
 
-  async function verifyAlumni() {
+  function validMaskedMatriculation(mask) {
+    const chars = Array.from(mask);
+    if (chars.length === 0) return false;
+    const prefix = chars.length <= 2 ? chars : chars.slice(0, -2);
+    return prefix.every(char => char === "•");
+  }
 
-    if (busy) return;
+  function selectionMatches(record) {
+    return Boolean(record) && Number(classYearInput.value) === record.class_year &&
+      Number(alumniInput.value) === record.alumni_id;
+  }
 
+  function queueAlumniLookup() {
+    if (busy || registrationOutcomeUncertain) return;
+    lockRegistration();
     const classYear = Number(classYearInput.value);
     const alumniId = Number(alumniInput.value);
-
-    const matriculationNumber =
-      matriculationInput.value.trim();
-
-    if (
-      !Number.isInteger(classYear) ||
-      classYear < 1939 ||
-      classYear > 2100 ||
-      !Number.isSafeInteger(alumniId) ||
-      alumniId <= 0 ||
-      !matriculationNumber ||
-      matriculationNumber.length > 100
-    ) {
-
-      showStatus(
-        verificationResult,
-        "Please complete your alumni details.",
-        "error"
-      );
-
+    if (!Number.isInteger(classYear) || classYear < 1939 || classYear > 2100 ||
+        !Number.isSafeInteger(alumniId) || alumniId <= 0) return;
+    if (Date.now() < lookupBlockedUntil) {
+      retryAvailable = true;
+      showStatus(verificationResult, "Too many requests. Wait before retrying the alumni lookup.", "error");
+      updateButtons();
       return;
     }
+    pendingAlumniLookup = { classYear, alumniId, generation: lookupGeneration };
+    showStatus(verificationResult, "Retrieving your alumni record. Complete the security check if requested.");
+    if (!lookupToken) resetLookupWidget();
+    void runPendingLookup();
+  }
 
-    lockRegistration();
-
+  async function runPendingLookup() {
+    if (busy || registrationOutcomeUncertain || !securityReady || !lookupToken || !pendingAlumniLookup || cooldownActive()) return;
+    const request = pendingAlumniLookup;
+    pendingAlumniLookup = null;
+    const { classYear, alumniId, generation } = request;
+    const current = () => generation === lookupGeneration &&
+      Number(classYearInput.value) === classYear && Number(alumniInput.value) === alumniId;
+    if (!current()) return;
     setBusy(true);
-
-    showStatus(
-      verificationResult,
-      "Verifying your Sasse alumni record..."
-    );
-
     try {
-
-      const result = await alumniLookup(
-        "verify_alumni",
-        {
-          classYear,
-          alumniId,
-          matriculationNumber
-        }
-      );
-
-      if (
-        result.matched !== true ||
-        !result.alumni
-      ) {
-
-        showStatus(
-          verificationResult,
-          result.message ||
-          "Alumni record could not be matched. Administrator review is required.",
-          "error"
-        );
-
+      const result = await alumniLookup("get_selected_alumni", { classYear, alumniId });
+      if (!current()) return;
+      if (result.matched !== true) {
+        showStatus(verificationResult, "Manual administrator review is required. Please contact SSGG.", "error");
         return;
       }
-
       const alumni = result.alumni;
-
-      if (
-        Number(alumni.alumni_id) !== alumniId ||
-        Number(alumni.class_year) !== classYear ||
-        typeof alumni.full_name !== "string" ||
-        !alumni.full_name.trim()
-      ) {
-
-        throw new Error(
-          "The verification response could not be confirmed."
-        );
+      const mask = alumni?.masked_matriculation_number;
+      if (!alumni || Number(alumni.alumni_id) !== alumniId || Number(alumni.class_year) !== classYear ||
+          typeof alumni.full_name !== "string" || !alumni.full_name.trim() ||
+          typeof mask !== "string" || mask.length > 100 || !validMaskedMatriculation(mask) ||
+          typeof alumni.matriculation_conflict !== "boolean" || alumni.identity_verification_required !== true ||
+          Object.hasOwn(alumni, "matriculation_number")) {
+        throw new Error("The alumni response could not be confirmed.");
       }
-
-      verifiedAlumni = {
-
-        alumni_id: alumniId,
-
-        class_year: classYear,
-
-        matriculation_number: matriculationNumber,
-
-        full_name: alumni.full_name,
-
-        matriculation_conflict:
-          alumni.matriculation_conflict === true
-      };
-
-      fullNameInput.value =
-        verifiedAlumni.full_name;
-
-      let message =
-        "Alumni record matched: " +
-        verifiedAlumni.full_name +
-        ". Administrator identity verification is still required.";
-
-      if (verifiedAlumni.matriculation_conflict) {
-
-        message +=
-          " This record also requires manual review.";
-      }
-
-      showStatus(
-        verificationResult,
-        message,
-        "success"
-      );
-
-      unlockRegistration();
-
+      selectedAlumni = Object.freeze({ alumni_id: alumniId, class_year: classYear,
+        full_name: alumni.full_name, masked_matriculation_number: mask,
+        matriculation_conflict: alumni.matriculation_conflict });
+      matriculationInput.value = mask;
+      conflictNotice.hidden = !alumni.matriculation_conflict;
+      showStatus(verificationResult, "Alumni record located. Confirm your selection to continue.", "success");
     } catch (error) {
-
-      lockRegistration();
-
-      showStatus(
-        verificationResult,
-        error.message,
-        "error"
-      );
-
+      if (current()) {
+        retryAvailable = true;
+        showStatus(verificationResult, error.message || "Alumni lookup failed. Please retry.", "error");
+      }
     } finally {
-
       setBusy(false);
     }
   }
 
-  // ===================================================
-  // INVALIDATE PREVIOUS ALUMNI VERIFICATION
-  // ===================================================
+  function confirmAlumni() {
+    if (busy || registrationOutcomeUncertain || !identityCheckbox.checked || !selectionMatches(selectedAlumni)) return;
+    confirmedAlumni = selectedAlumni;
+    fullNameInput.value = confirmedAlumni.full_name;
+    unlockRegistration();
+    showStatus(verificationResult, "Alumni selection confirmed. Administrator identity verification is still required.", "success");
+  }
 
   classYearInput.addEventListener("change", () => {
-
+    if (busy || registrationOutcomeUncertain) return;
     lockRegistration();
-
-    resetSelect(
-      alumniInput,
-      "Select your alumni record"
-    );
-
-    showStatus(
-      verificationResult,
-      "Load the alumni records for your selected class year."
-    );
-
+    resetSelect(alumniInput, "Select your alumni record");
+    showStatus(verificationResult, "Load the alumni records for your selected class year.");
     updateButtons();
   });
-
-  alumniInput.addEventListener("change", () => {
-
-    lockRegistration();
-
-    showStatus(
-      verificationResult,
-      "Enter your matriculation number and verify your alumni record."
-    );
-
-    updateButtons();
-  });
-
-  matriculationInput.addEventListener("input", () => {
-
-    lockRegistration();
-
-    showStatus(
-      verificationResult,
-      "Please verify your alumni details."
-    );
-
+  alumniInput.addEventListener("change", queueAlumniLookup);
+  retryButton.addEventListener("click", queueAlumniLookup);
+  identityCheckbox.addEventListener("change", () => {
+    if (busy || registrationOutcomeUncertain) return;
+    if (!identityCheckbox.checked) revokeConfirmation();
     updateButtons();
   });
 
@@ -865,12 +922,16 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
 
     if (busy) return;
+    if (registrationOutcomeUncertain || cooldownActive()) {
+      updateButtons();
+      return;
+    }
 
-    if (!verifiedAlumni) {
+    if (!confirmedAlumni) {
 
       showStatus(
         registrationResult,
-        "Please verify your alumni record first.",
+        "Please confirm your alumni record first.",
         "error"
       );
 
@@ -879,20 +940,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (
       Number(classYearInput.value) !==
-        verifiedAlumni.class_year ||
+        confirmedAlumni.class_year ||
 
       Number(alumniInput.value) !==
-        verifiedAlumni.alumni_id ||
+        confirmedAlumni.alumni_id ||
 
-      matriculationInput.value.trim() !==
-        verifiedAlumni.matriculation_number
+      !identityCheckbox.checked ||
+      selectedAlumni !== confirmedAlumni
     ) {
 
       lockRegistration();
 
       showStatus(
         registrationResult,
-        "Alumni details changed. Please verify again.",
+        "Alumni details changed. Please confirm again.",
         "error"
       );
 
@@ -927,6 +988,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       registrationType: "individual_soba",
 
+      alumniIdentityConfirmation: true,
+
       privacyAcknowledgement: true,
 
       turnstileToken: registrationToken,
@@ -934,16 +997,13 @@ document.addEventListener("DOMContentLoaded", () => {
       principal: {
 
         alumni_id:
-          verifiedAlumni.alumni_id,
+          confirmedAlumni.alumni_id,
 
         class_year:
-          verifiedAlumni.class_year,
-
-        matriculation_number:
-          verifiedAlumni.matriculation_number,
+          confirmedAlumni.class_year,
 
         full_name:
-          verifiedAlumni.full_name,
+          confirmedAlumni.full_name,
 
         date_of_birth:
           $("dateOfBirth").value,
@@ -1005,12 +1065,20 @@ document.addEventListener("DOMContentLoaded", () => {
       "Validating your registration information..."
     );
 
+    // Mark before sending: refreshing during an in-flight request is not
+    // proof that it failed. Only a confirmed response clears the marker.
+    writeTabFlag(unresolvedKey, "1");
     try {
 
       const result = await callEdgeFunction(
         "submit-registration",
         payload
       );
+
+      if (result.registration_type !== "individual_soba" ||
+          result.registration_fee !== 50 || result.currency !== "EUR") {
+        throw new Error("Unexpected registration fee, currency or type.");
+      }
 
       // ===============================================
       // TEST MODE RESPONSE
@@ -1023,6 +1091,7 @@ document.addEventListener("DOMContentLoaded", () => {
         result.registration_created === false
       ) {
 
+        writeTabFlag(unresolvedKey, null);
         showStatus(
           registrationResult,
           "TEST SUCCESS: Registration validation completed. No membership record was created. No payment is required.",
@@ -1050,9 +1119,11 @@ document.addEventListener("DOMContentLoaded", () => {
         result.dry_run === false &&
         result.registration_created === true &&
         result.registration_status === "pending" &&
-        typeof result.membership_number === "string"
+        typeof result.membership_number === "string" &&
+        result.membership_number.trim().length > 0
       ) {
 
+        writeTabFlag(unresolvedKey, null);
         const membershipNumber =
           result.membership_number;
 
@@ -1084,7 +1155,7 @@ document.addEventListener("DOMContentLoaded", () => {
           "Membership reference: " +
           membershipNumber +
           "\n\n" +
-          "Registration fee: EUR 50.00\n\n" +
+          "Registration fee: EUR 50.00. Await official payment instructions.\n\n" +
           "Your application is pending identity verification, " +
           "payment confirmation and administrator approval."
         );
@@ -1098,12 +1169,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } catch (error) {
 
-      showStatus(
-        registrationResult,
-        error.message ||
-        "Registration could not be completed.",
-        "error"
-      );
+      if (error?.safeRejection === true) {
+        writeTabFlag(unresolvedKey, null);
+        showStatus(registrationResult, error.message || "Registration was rejected.", "error");
+      } else {
+        // Network errors, timeouts, 409 conflicts, 5xx, invalid JSON and
+        // unexpected successes do not establish that no application exists.
+        registrationOutcomeUncertain = true;
+        writeTabFlag(unresolvedKey, "1");
+        showStatus(registrationResult, UNCERTAIN_MESSAGE, "error");
+      }
 
     } finally {
 
@@ -1111,7 +1186,7 @@ document.addEventListener("DOMContentLoaded", () => {
       pilotAccessCodeInput.value = "";
       submitButton.textContent = "Submit Registration";
 
-      resetRegistrationWidget();
+      if (!registrationOutcomeUncertain) resetRegistrationWidget();
 
       setBusy(false);
     }
@@ -1133,7 +1208,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   verifyButton.addEventListener(
     "click",
-    verifyAlumni
+    confirmAlumni
   );
 
   // ===================================================
@@ -1143,7 +1218,8 @@ document.addEventListener("DOMContentLoaded", () => {
   lockRegistration();
 
   updateButtons();
+  scheduleCooldown();
 
-  initializeSecurity();
+  if (!registrationOutcomeUncertain) initializeSecurity();
 
 });
