@@ -267,8 +267,7 @@
       Public membership registration is not yet open.
       This page is currently undergoing controlled
       system validation of individual SOBA and family registration.
-      TEST submissions do not create membership records or request payment.
-      Use only authorized test data.
+      TEST submissions do not create membership records. An authorized PILOT submission creates four real pending applications. Do not enter a pilot access code unless invited by SSGG. No payment is requested during this controlled validation.
     </p>
   </div>
 
@@ -634,7 +633,7 @@
           <p id="feeBreakdown">1 applicant × €50.00</p>
           <p class="registration-fee" id="registrationFeeTotal">€50.00</p>
         </div>
-        <p>One-time registration fee of €50 per person, including children. The amount shown is informational during TEST mode.</p>
+        <p>One-time registration fee of €50 per person, including children. The amount shown is informational during TEST and this controlled PILOT. Do not make a payment.</p>
 
         <p>
           Membership becomes active only after:
@@ -647,7 +646,7 @@
         </ol>
 
         <p>
-          Do not make any payment during TEST mode.
+          Do not make any payment during TEST or controlled PILOT registration.
         </p>
 
         <h3>Privacy and Data Protection</h3>
@@ -679,6 +678,10 @@
         </label>
 
       </div>
+
+      <label for="pilotAccessCode">Pilot access code (invited participants only)</label>
+      <input type="password" id="pilotAccessCode" pattern="[0-9a-f]{64}" maxlength="64" autocomplete="off" spellcheck="false">
+      <p class="field-help">Leave blank for TEST. Enter the confidential code only for your authorized four-person family PILOT. A successful PILOT creates real pending applications; all four applicant email addresses must use the approved pilot mailbox.</p>
 
       <div
         id="registrationTurnstile"
@@ -733,7 +736,7 @@
 
 <!-- Registration Logic -->
 
-<script src="js/register.js?v=2.5"></script>
+<script src="js/register.js?v=2.6"></script>
 
 <!-- Cloudflare Turnstile -->
 
