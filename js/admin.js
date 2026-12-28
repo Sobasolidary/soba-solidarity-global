@@ -1,4 +1,4 @@
-// SSGG Admin V2.0 — family-aware verification (SL-DB-004)
+// SSGG Admin V2.1 — audited SOBA and family verification (SL-DB-004 / SL-DB-005)
 document.addEventListener("DOMContentLoaded", async () => {
   // -----------------------------------------
   // ADMIN AUTHENTICATION CHECK
@@ -96,6 +96,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         family_member_number,
         family_relationship,
         sasse_alumni_id,
+        alumni_identity_confirmed,
+        alumni_identity_confirmed_at,
+        alumni_identity_confirmation_version,
         next_of_kin (
           full_name,
           relationship,
@@ -214,6 +217,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       member.membership_number === sponsor.membership_number + "-" + member.family_member_number);
   }
 
+  function sobaVerificationBlock(member) {
+    if (!isPendingApplication(member) ||
+        member.membership_type !== "individual_soba" ||
+        member.verification_status !== "pending" ||
+        member.sasse_alumni_id == null ||
+        member.sponsor_member_id != null ||
+        !member.class_year || !String(member.matriculation_number ?? "").trim()) {
+      return "Alumni identity requires manual review.";
+    }
+    if (member.alumni_identity_confirmed !== true ||
+        !member.alumni_identity_confirmed_at ||
+        !String(member.alumni_identity_confirmation_version ?? "").trim()) {
+      return "Applicant identity confirmation missing; manual review required.";
+    }
+    return "";
+  }
+
   function renderVerification(member) {
     const isFamily = member.membership_type === "soba_family";
     const isSoba = member.membership_type === "individual_soba";
@@ -233,10 +253,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${block ? "disabled" : ""}>Verify Family Relationship</button>
           ${block ? `<span class="verification-hint">${escapeHtml(block)}</span>` : ""}
         `;
-      } else if (isSoba && member.sasse_alumni_id != null) {
+      } else if (isSoba) {
+        const block = sobaVerificationBlock(member);
         action = `
           <button type="button" class="verify-alumni-btn"
-            data-member-id="${escapeHtml(member.id)}">Verify Alumni</button>
+            data-member-id="${escapeHtml(member.id)}"
+            ${block ? "disabled" : ""}>Verify Alumni</button>
+          ${block ? `<span class="verification-hint">${escapeHtml(block)}</span>` : ""}
         `;
       } else {
         action = '<span class="verification-hint">Identity requires manual review.</span>';
@@ -692,112 +715,57 @@ document.addEventListener("DOMContentLoaded", async () => {
     // -----------------------------------------
 
     if (verifyButton) {
+      if (verifyButton.disabled) return;
       const memberId = Number(verifyButton.dataset.memberId);
-
       if (!Number.isSafeInteger(memberId) || memberId <= 0) {
         alert("Invalid member ID.");
         return;
       }
 
-      const selectedMember = getMember(memberId);
-      if (!isPendingApplication(selectedMember) ||
-          selectedMember.membership_type !== "individual_soba" ||
-          selectedMember.verification_status !== "pending" ||
-          selectedMember.sasse_alumni_id == null) {
-        alert("This application is not eligible for alumni verification.");
+      const member = getMember(memberId);
+      const block = sobaVerificationBlock(member);
+      if (block) {
+        alert(block);
         return;
       }
 
       if (!confirm(
-        "Verify this SOBA member against the Sasse alumni database? Confirm independently that the applicant is the person identified in that record."
-      )) {
-        return;
-      }
+        "Verify SOBA applicant " + member.membership_number +
+        "?\n\nConfirm only if you have independently established that this applicant is the person in the alumni register. The database will check the selected alumni record. This does not confirm payment or activate membership."
+      )) return;
 
-      const { data: member, error: fetchError } =
-        await supabaseClient
-          .from("members")
-          .select(
-            "class_year, matriculation_number, sasse_alumni_id, membership_type"
-          )
-          .eq("id", memberId)
-          .eq("membership_type", "individual_soba")
-          .single();
-
-      if (fetchError) {
-        alert(
-          "Unable to retrieve member: " + fetchError.message
-        );
-        return;
-      }
-
-      if (!member || member.membership_type !== "individual_soba" ||
-          member.sasse_alumni_id == null) {
-        alert("This applicant requires manual alumni review.");
-        return;
-      }
-
-      const { data, error } = await supabaseClient.rpc(
-        "verify_sasse_alumni",
-        {
-          p_class_year: member.class_year,
-          p_matriculation_number:
-            String(member.matriculation_number)
-        }
+      const enteredNotes = prompt(
+        "Enter a brief identity verification note (5–500 characters). Do not include document numbers or other sensitive evidence.",
+        ""
       );
-
-      if (error) {
-        alert(
-          "Alumni verification failed: " + error.message
-        );
+      if (enteredNotes === null) return;
+      const notes = enteredNotes.trim();
+      if (notes.length < 5 || notes.length > 500) {
+        alert("Verification notes must contain 5–500 characters.");
         return;
       }
 
-      const match = Array.isArray(data) ? data[0] : null;
-
-      if (!match?.verified) {
-        alert(
-          "No matching alumni record found. " +
-          "Manual review required."
-        );
-        return;
+      verifyButton.disabled = true;
+      const originalLabel = verifyButton.textContent;
+      verifyButton.textContent = "Verifying...";
+      try {
+        const { data, error } = await supabaseClient.rpc("verify_soba_member", {
+          p_member_id: memberId,
+          p_identity_confirmed: true,
+          p_verification_notes: notes
+        });
+        if (error) {
+          alert("Alumni verification failed: " + error.message);
+          return;
+        }
+        alert(typeof data === "string" ? data : "Alumni verification completed.");
+        await loadMembers();
+      } catch (error) {
+        alert("Alumni verification could not be confirmed. Refresh and check the status before trying again.");
+      } finally {
+        verifyButton.disabled = false;
+        verifyButton.textContent = originalLabel;
       }
-
-      if (
-        Number(match.alumni_id) !==
-        Number(member.sasse_alumni_id)
-      ) {
-        alert(
-          "Alumni record mismatch. Manual review required."
-        );
-        return;
-      }
-
-      const { error: updateError } =
-        await supabaseClient
-          .from("members")
-          .update({
-            verification_status: "verified"
-          })
-          .eq("id", memberId)
-          .eq("sasse_alumni_id", match.alumni_id)
-          .eq("membership_type", "individual_soba")
-          .eq("status", "pending")
-          .eq("membership_status", "application_submitted")
-          .eq("verification_status", "pending")
-          .select("id, verification_status")
-          .single();
-
-      if (updateError) {
-        alert(
-          "Unable to update verification: " +
-          updateError.message
-        );
-        return;
-      }
-
-      alert("Alumni verified successfully.");
-      await loadMembers();
       return;
     }
 
