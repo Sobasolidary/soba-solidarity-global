@@ -262,12 +262,12 @@
   <!-- CONTROLLED TESTING NOTICE -->
 
   <div id="testingNotice" class="testing-notice">
-    <strong>Registration testing in progress</strong>
-    <p>
+    <strong id="modeNoticeTitle">Registration testing in progress</strong>
+    <p id="modeNoticeText">
       Public membership registration is not yet open.
       This page is currently undergoing controlled
       system validation of individual SOBA and family registration.
-      TEST submissions do not create membership records. An authorized PILOT submission creates four real pending applications. Do not enter a pilot access code unless invited by SSGG. No payment is requested during this controlled validation.
+      TEST submissions do not create membership records or registration emails. Use authorized test details only. No payment is requested during this controlled validation.
     </p>
   </div>
 
@@ -275,7 +275,7 @@
     JavaScript must be enabled to use this registration form.
   </noscript>
 
-  <form id="registrationForm" method="post" autocomplete="off">
+  <form id="registrationForm" method="post" autocomplete="off" data-registration-release="2.7" data-registration-mode="TEST">
 
     <!-- STEP 1 -->
 
@@ -633,7 +633,7 @@
           <p id="feeBreakdown">1 applicant × €50.00</p>
           <p class="registration-fee" id="registrationFeeTotal">€50.00</p>
         </div>
-        <p>One-time registration fee of €50 per person, including children. The amount shown is informational during TEST and this controlled PILOT. Do not make a payment.</p>
+        <p id="feeModeNotice">One-time registration fee of €50 per person, including children. The amount shown is informational during TEST. Do not make a payment.</p>
 
         <p>
           Membership becomes active only after:
@@ -645,8 +645,8 @@
           <li>Administrator membership approval.</li>
         </ol>
 
-        <p>
-          Do not make any payment during TEST or controlled PILOT registration.
+        <p id="paymentModeNotice">
+          Do not make any payment during TEST registration.
         </p>
 
         <h3>Privacy and Data Protection</h3>
@@ -658,7 +658,7 @@
           maintain next-of-kin contact details.
         </p>
 
-        <p>
+        <p id="privacyModeNotice">
           Please provide family and next-of-kin information only
           where you are authorized to share it. Use authorized test details
           during this controlled validation.
@@ -679,10 +679,6 @@
 
       </div>
 
-      <label for="pilotAccessCode">Pilot access code (invited participants only)</label>
-      <input type="password" id="pilotAccessCode" pattern="[0-9a-f]{64}" maxlength="64" autocomplete="off" spellcheck="false">
-      <p class="field-help">Leave blank for TEST. Enter the confidential code only for your authorized four-person family PILOT. A successful PILOT creates real pending applications; all four applicant email addresses must use the approved pilot mailbox.</p>
-
       <div
         id="registrationTurnstile"
         class="security-container"
@@ -697,7 +693,7 @@
         id="submitButton"
         disabled
       >
-        Submit Registration
+        Submit Registration Test
       </button>
 
     </fieldset>
@@ -736,7 +732,7 @@
 
 <!-- Registration Logic -->
 
-<script src="js/register.js?v=2.6"></script>
+<script src="js/register.js?v=2.7"></script>
 
 <!-- Cloudflare Turnstile -->
 
