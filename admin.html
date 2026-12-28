@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>Admin Dashboard | SOBA Solidarity Global Group</title>
+  <!-- SSGG Admin V2.0 — family-aware verification -->
 
   <link rel="stylesheet" href="style.css">
 
@@ -76,7 +77,7 @@
     .members-table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1100px;
+      min-width: 1650px;
     }
 
     .members-table th,
@@ -111,6 +112,35 @@
     .status-pending {
       background: #fff1cc;
       color: #8a5a00;
+    }
+
+    .status-verified {
+      background: #d9f5e5;
+      color: #137333;
+    }
+
+    .status-rejected {
+      background: #fde4e4;
+      color: #9c2525;
+    }
+
+    .verification-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 7px;
+    }
+
+    .verification-hint {
+      font-size: 12px;
+      color: #525f70;
+      max-width: 190px;
+      white-space: normal;
+    }
+
+    .members-table button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
     }
 
     .loading-message {
@@ -257,7 +287,8 @@
     <input
       type="text"
       id="memberSearch"
-      placeholder="Search by name, membership number, class year or matriculation number..."
+      placeholder="Search by name, membership number, sponsor, class year or family relationship..."
+      aria-label="Search members"
     >
   </div>
 
@@ -269,24 +300,27 @@
         <tr>
           <th>Membership No.</th>
           <th>Full Name</th>
+          <th>Membership Type</th>
+          <th>SOBA Sponsor</th>
+          <th>Family Relationship</th>
           <th>Class Year</th>
           <th>Matriculation No.</th>
           <th>Email</th>
           <th>Phone</th>
           <th>Next of Kin</th>
-          <th>Relationship</th>
-          <th>Alumni Verification</th>
+          <th>Next-of-Kin Relationship</th>
+          <th>Identity Verification</th>
           <th>Payment Status</th>
           <th>Membership Status</th>
-          <th>Registration Date</th>  
           <th>Actions</th>
+          <th>Registration Date</th>
         </tr>
       </thead>
 
       <tbody id="membersTableBody">
 
         <tr>
-          <td colspan="11" class="loading-message">
+          <td colspan="16" class="loading-message">
             Loading members...
           </td>
         </tr>
@@ -305,7 +339,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/config.js"></script>
-<script src="js/admin.js"></script>
+<script src="js/admin.js?v=2.0.0"></script>
 
 </body>
 </html>
