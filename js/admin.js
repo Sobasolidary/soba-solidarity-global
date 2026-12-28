@@ -1,4 +1,4 @@
-// SSGG Admin V2.1 — audited SOBA and family verification (SL-DB-004 / SL-DB-005)
+// SSGG Admin V2.2 — audited membership decisions (SL-DB-006A)
 document.addEventListener("DOMContentLoaded", async () => {
   // -----------------------------------------
   // ADMIN AUTHENTICATION CHECK
@@ -65,6 +65,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const searchInput = document.getElementById("memberSearch");
 
   let members = [];
+  const rejectionInProgress = new Set();
 
   async function loadMembers() {
     tableBody.innerHTML = `
@@ -87,6 +88,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         phone,
         created_at,
         status,
+        approved_at,
+        activated_at,
+        auth_user_id,
         membership_status,
         verification_status,
         payment_status,
@@ -161,6 +165,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   function isPendingApplication(member) {
     return member?.raw_status === "pending" &&
       member.membership_status === "application_submitted";
+  }
+
+  function rejectionBlock(member) {
+    if (!isPendingApplication(member) ||
+        member.approved_at != null || member.activated_at != null ||
+        member.auth_user_id != null ||
+        !["individual_soba", "soba_family"].includes(member.membership_type) ||
+        !["pending", "verified"].includes(member.verification_status)) {
+      return "Application requires manual review.";
+    }
+    if (member.payment_status !== "pending") {
+      return "Payment requires reconciliation before rejection.";
+    }
+    if (member.membership_type === "individual_soba" &&
+        members.some(relative => String(relative.sponsor_member_id) === String(member.id) &&
+          (relative.raw_status !== "rejected" || relative.membership_status !== "rejected"))) {
+      return "Resolve sponsored family applications first.";
+    }
+    if (rejectionInProgress.has(String(member.id))) return "Rejection in progress.";
+    return "";
   }
 
   const allowedRelationships = new Set(["spouse", "child", "parent", "sibling"]);
@@ -385,9 +409,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 <button
                   class="reject-btn"
-                  data-member-id="${escapeHtml(member.id)}">
+                  data-member-id="${escapeHtml(member.id)}"
+                  ${rejectionBlock(member) ? "disabled" : ""}>
                   Reject
                 </button>
+                ${rejectionBlock(member) ? `<span class="verification-hint">${escapeHtml(rejectionBlock(member))}</span>` : ""}
               `
               : member.status === "active"
               ? `
@@ -418,51 +444,44 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  async function updateMemberStatus(memberId, newStatus) {
-    const action =
-      newStatus === "active" ? "approve" : "reject";
-
-    if (!confirm(
-      "Are you sure you want to " + action + " this member?"
-    )) {
+  async function rejectApplication(memberId, button) {
+    if (!Number.isSafeInteger(memberId) || memberId <= 0) {
+      alert("Invalid member ID.");
       return;
     }
-
-    if (newStatus === "active") {
-      const { data, error } = await supabaseClient.rpc(
-        "approve_member",
-        { p_member_id: memberId }
-      );
-
-      if (error) {
-        console.error("Error approving member:", error);
-        alert("Unable to approve member: " + error.message);
+    const member = getMember(memberId);
+    if (!member || rejectionBlock(member)) {
+      alert("This application cannot be rejected through the ordinary workflow.");
+      return;
+    }
+    if (!confirm("Reject this unpaid, pending application? This does not reject other family members or change any payment or verification record.")) return;
+    const rawNotes = prompt("Enter the reason for rejection (5–500 characters; do not include unnecessary sensitive information).");
+    if (rawNotes == null) return;
+    const notes = rawNotes.trim();
+    if (notes.length < 5 || notes.length > 500) {
+      alert("A rejection reason of 5–500 characters is required.");
+      return;
+    }
+    const key = String(memberId);
+    if (rejectionInProgress.has(key)) return;
+    rejectionInProgress.add(key);
+    button.disabled = true;
+    try {
+      const { data, error } = await supabaseClient.rpc("reject_member", {
+        p_member_id: memberId,
+        p_rejection_notes: notes
+      });
+      if (error || !["Application rejected successfully", "Application already rejected"].includes(data)) {
+        alert("Rejection could not be confirmed. Refresh and check the application before attempting another action.");
         return;
       }
-
+      alert(data);
+    } catch {
+      alert("Rejection could not be confirmed. Refresh and check the application before attempting another action.");
+    } finally {
+      rejectionInProgress.delete(key);
       await loadMembers();
-
-      alert(
-        "Member approved successfully.\n\nMembership Number: " + data
-      );
-      return;
     }
-
-    const { error } = await supabaseClient
-      .from("members")
-      .update({
-        status: "rejected"
-      })
-      .eq("id", memberId);
-
-    if (error) {
-      console.error("Error rejecting member:", error);
-      alert("Unable to reject member.");
-      return;
-    }
-
-    await loadMembers();
-    alert("Member rejected successfully.");
   }
 
   function searchMembers() {
@@ -819,10 +838,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     // -----------------------------------------
 
     if (rejectButton) {
-      await updateMemberStatus(
-        Number(rejectButton.dataset.memberId),
-        "rejected"
-      );
+      if (rejectButton.disabled) return;
+      await rejectApplication(Number(rejectButton.dataset.memberId), rejectButton);
     }
   });
 
