@@ -2,7 +2,7 @@
 // =====================================================
 // SOBA SOLIDARITY GLOBAL GROUP
 // Secure Membership Registration
-// Version: 2.6 (TEST / restricted family PILOT)
+// Version: 2.7 (TEST / gated PRODUCTION)
 // Scope: Individual and initial SOBA family registration
 // =====================================================
 
@@ -45,7 +45,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const privacyAcknowledgement =
     $("privacyAcknowledgement");
 
-  const pilotAccessCodeInput = $("pilotAccessCode");
+  const expectedMode = form?.getAttribute("data-registration-mode");
+  const modeNoticeTitle = $("modeNoticeTitle");
+  const modeNoticeText = $("modeNoticeText");
+  const feeModeNotice = $("feeModeNotice");
+  const paymentModeNotice = $("paymentModeNotice");
+  const privacyModeNotice = $("privacyModeNotice");
+  if (!["TEST", "PRODUCTION"].includes(expectedMode) ||
+      form?.getAttribute("data-registration-release") !== "2.7" ||
+      ![modeNoticeTitle, modeNoticeText, feeModeNotice, paymentModeNotice, privacyModeNotice].every(Boolean)) {
+    if (verificationResult) verificationResult.textContent = "Registration interface version mismatch. Please refresh or contact administration.";
+    if (submitButton) submitButton.disabled = true;
+    return;
+  }
+  const productionRequested = expectedMode === "PRODUCTION";
+  if (productionRequested) {
+    modeNoticeTitle.textContent = "Membership registration";
+    modeNoticeText.textContent = "This is a live application. Submit only your own confirmed alumni identity and authorized family details. Applications remain pending until administrator verification, payment confirmation and approval.";
+    feeModeNotice.textContent = "One-time registration fee of €50 per person, including children. The displayed total is the registration fee for this application.";
+    paymentModeNotice.textContent = "Wait for official SSGG payment instructions. Do not pay through unverified links or submit twice.";
+    privacyModeNotice.textContent = "Please provide family and next-of-kin information only where you are authorized to share it.";
+  }
   const familyDetails = $("familyDetails");
   const registrationTypeInput = $("registrationType");
   const familyPanel = $("familyPanel");
@@ -58,7 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const MAX_FAMILY_MEMBERS = 20;
   const FEE_PER_MEMBER = 50;
   let familyCards = [];
-  if (![pilotAccessCodeInput, familyDetails, registrationTypeInput, familyPanel, familyMembersContainer,
+  if (![familyDetails, registrationTypeInput, familyPanel, familyMembersContainer,
         familyTemplate, addFamilyButton, familyAuthorization, feeBreakdown, registrationFeeTotal].every(Boolean)) {
     if (verificationResult) verificationResult.textContent = "Registration interface version mismatch. Please refresh or contact administration.";
     return;
@@ -94,10 +114,12 @@ document.addEventListener("DOMContentLoaded", () => {
   let lookupBlockedUntil = Number.isFinite(savedCooldown) &&
     savedCooldown <= 8640000000000000 ? Math.max(0, savedCooldown) : 0;
   let cooldownTimer = null;
-  const completedKey = "ssgg.registration.pilot.completed.v2";
-  let pilotCompleted = readTabFlag(completedKey) === "1";
-  let registrationOutcomeUncertain = pilotCompleted || readTabFlag(unresolvedKey) === "1";
-  const COMPLETED_MESSAGE = "Your controlled pilot application was received. Do not resubmit. Wait for SSGG administration to verify the application.";
+  const completedKey = "ssgg.registration.completed.v2.7";
+  // Retain prior PILOT locks across upgrades for the same browser tab.
+  let applicationCompleted = readTabFlag(completedKey) === "1" ||
+    readTabFlag("ssgg.registration.pilot.completed.v2") === "1";
+  let registrationOutcomeUncertain = applicationCompleted || readTabFlag(unresolvedKey) === "1";
+  const COMPLETED_MESSAGE = "Your membership application was received. Do not resubmit. Wait for SSGG administration to verify the application.";
   const submissionGuard = $("submissionGuard");
   if (!submissionGuard) {
     showStatus(verificationResult, "Registration interface version mismatch. Please refresh or contact administration.", "error");
@@ -327,14 +349,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   addFamilyButton.addEventListener("click", addFamilyMember);
   familyAuthorization.addEventListener("change", updateButtons);
-  pilotAccessCodeInput.addEventListener("input", updateButtons);
 
   function updateButtons() {
 
     const blocked = cooldownActive();
     const locked = registrationOutcomeUncertain;
     submissionGuard.hidden = !locked && !blocked;
-    submissionGuard.textContent = locked ? (pilotCompleted ? COMPLETED_MESSAGE : UNCERTAIN_MESSAGE) : blocked
+    submissionGuard.textContent = locked ? (applicationCompleted ? COMPLETED_MESSAGE : UNCERTAIN_MESSAGE) : blocked
       ? "Too many requests. Please wait until the cooldown ends before retrying. Do not refresh to bypass the wait."
       : "";
 
@@ -369,7 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
       busy || locked || alumniInput.options.length <= 1;
 
     matriculationInput.readOnly = true;
-    if (!busy) submitButton.textContent = pilotAccessCodeInput.value ? "Submit PILOT application" : "Submit Registration";
+    if (!busy) submitButton.textContent = productionRequested ? "Submit Membership Application" : "Submit Registration Test";
     updateFamilyUI();
   }
 
@@ -404,7 +425,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function clearApplicantFields() {
-    pilotAccessCodeInput.value = "";
     for (const section of [personalDetails, nextOfKinDetails]) {
       for (const field of section.querySelectorAll("input, select, textarea")) field.value = "";
     }
@@ -422,7 +442,6 @@ document.addEventListener("DOMContentLoaded", () => {
     registrationConfirmation.disabled = true;
 
     privacyAcknowledgement.checked = false;
-    pilotAccessCodeInput.value = "";
 
     registrationToken = null;
 
@@ -728,7 +747,7 @@ document.addEventListener("DOMContentLoaded", () => {
             : "Unable to complete the request."
         ), {
           status: response.status,
-          // Only the explicit pre-write rejection responses in V1.2
+          // Only explicit pre-write rejection responses
           // permit correction and another manual attempt.
           safeRejection: result?.success === false &&
             [400, 403, 405, 413, 415, 422].includes(response.status)
@@ -1166,6 +1185,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const payload = {
 
+      expectedMode,
       registrationType: registrationTypeInput.value,
 
       alumniIdentityConfirmation: true,
@@ -1235,20 +1255,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const expectedCount = 1 + payload.familyMembers.length;
     const expectedFee = expectedCount * FEE_PER_MEMBER;
-    const pilotCode = pilotAccessCodeInput.value;
-    const pilotRequested = pilotCode !== "";
-    if (pilotRequested && (!/^[0-9a-f]{64}$/.test(pilotCode) ||
-        payload.registrationType !== "soba_family" || expectedCount !== 4)) {
-      showStatus(registrationResult, "A valid pilot code is limited to the authorized four-applicant family. Leave blank for TEST.", "error");
-      return;
+    if (productionRequested) {
+      if (!window.confirm("Submit " + expectedCount +
+        (expectedCount === 1 ? " real membership application" : " real membership applications") +
+        " with a total registration fee of EUR " + expectedFee.toFixed(2) +
+        "? Applications remain pending until SSGG approval. Do not submit a second time.")) return;
+      payload.liveApplicationConfirmed = true;
     }
-    if (pilotRequested && payload.familyMembers.some(person =>
-        person.use_sponsor_contact !== true && person.email?.trim().toLowerCase() !== payload.principal.email)) {
-      showStatus(registrationResult, "For the controlled pilot, every applicant must use the authorized pilot mailbox.", "error");
-      return;
-    }
-    if (pilotRequested) payload.pilotAccessCode = pilotCode;
-    pilotAccessCodeInput.value = "";
 
     registrationToken = null;
 
@@ -1282,34 +1295,35 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error("Unexpected registration response or fee.");
       }
 
-      if (pilotRequested) {
+      if (productionRequested) {
         const numbers = result.membership_numbers;
         const principalNumber = Array.isArray(numbers) ? numbers[0] : null;
-        if (result.mode !== "PILOT" || result.dry_run !== false ||
+        if (result.mode !== "PRODUCTION" || result.dry_run !== false ||
             result.registration_created !== true || result.registration_status !== "pending" ||
             typeof result.registration_reference !== "string" ||
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.registration_reference) ||
-            !Array.isArray(numbers) || numbers.length !== 4 || new Set(numbers).size !== 4 ||
+            !Array.isArray(numbers) || numbers.length !== expectedCount || new Set(numbers).size !== expectedCount ||
             typeof principalNumber !== "string" || !/^SSGG-[0-9]{4,}$/.test(principalNumber) ||
             numbers.slice(1).some((number, i) => number !== principalNumber + "-" + (i + 1)) ||
-            result.registration_email_queue_count !== 4) {
-          throw new Error("Unexpected PILOT registration response.");
+            result.registration_email_delivery_confirmed !== false) {
+          throw new Error("Unexpected live registration response.");
         }
         // Keep this tab locked, including after reload, without storing applicant data or codes.
-        pilotCompleted = true;
+        applicationCompleted = true;
         registrationOutcomeUncertain = true;
         writeTabFlag(completedKey, "1");
         writeTabFlag(unresolvedKey, "1");
         showStatus(registrationResult,
-          "PILOT SUCCESS: Four pending applications received. Registration reference: " +
-          result.registration_reference + ". Membership numbers: " + numbers.join(", ") +
-          ". Total fee: €" + expectedFee.toFixed(2) + ". Do not make payment or submit again during this pilot.", "success");
-        alert("SSGG CONTROLLED FAMILY PILOT\n\n" +
-          "Four pending membership applications received.\nReference: " + result.registration_reference +
+          "APPLICATION RECEIVED: " + expectedCount + (expectedCount === 1 ? " pending application" : " pending applications") +
+          ". Registration reference: " + result.registration_reference +
+          ". Membership numbers: " + numbers.join(", ") +
+          ". Total fee: €" + expectedFee.toFixed(2) + ". Await official payment instructions. Do not resubmit.", "success");
+        alert("SSGG MEMBERSHIP APPLICATION RECEIVED\n\n" +
+          "Pending applications: " + expectedCount + "\nReference: " + result.registration_reference +
           "\nMembership numbers: " + numbers.join(", ") +
           "\nTotal registration fee: EUR " + expectedFee.toFixed(2) +
-          "\nFour registration confirmation emails queued (not yet confirmed delivered).\n" +
-          "Await administrator review. Do not pay or resubmit.");
+          "\nConfirmation email delivery is not yet confirmed.\n" +
+          "Await administrator review and official payment instructions. Do not resubmit.");
         return;
       }
       if (result.mode !== "TEST" || result.dry_run !== true || result.registration_created !== false) {
@@ -1343,9 +1357,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } finally {
 
-      delete payload.pilotAccessCode;
-      pilotAccessCodeInput.value = "";
-      submitButton.textContent = "Submit Registration";
+      submitButton.textContent = productionRequested ? "Submit Membership Application" : "Submit Registration Test";
 
       if (!registrationOutcomeUncertain) resetRegistrationWidget();
 
