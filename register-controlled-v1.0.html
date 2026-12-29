@@ -1,0 +1,744 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <meta name="referrer" content="no-referrer">
+  <title>Controlled Registration | SOBA Solidarity Global Group</title>
+
+  <!-- SSGG Registration Version 2.5 -->
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    .registration-container {
+      max-width: 780px;
+      margin: 45px auto;
+      padding: 35px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.08);
+    }
+
+    .registration-container h2 {
+      color: #102a43;
+      font-size: 28px;
+      margin-bottom: 15px;
+    }
+
+    .registration-container h3 {
+      color: #155b87;
+      margin-top: 35px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e1e7ed;
+    }
+
+    .registration-container label {
+      display: block;
+      margin-top: 16px;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #243b53;
+    }
+
+    .registration-container input:not([type="checkbox"]),
+    .registration-container select,
+    .registration-container textarea {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+
+    .registration-container input:focus,
+    .registration-container select:focus,
+    .registration-container textarea:focus {
+      outline: 2px solid #155b87;
+      outline-offset: 1px;
+    }
+
+    .registration-container input[readonly] {
+      background: #f1f5f9;
+    }
+
+    .registration-container button {
+      background: #102a43;
+      color: white;
+      padding: 13px 22px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 22px;
+    }
+
+    .registration-container button:hover {
+      background: #155b87;
+    }
+
+    .registration-container button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .registration-container fieldset {
+      border: none;
+      padding: 0;
+      margin: 0;
+      min-width: 0;
+    }
+
+    .registration-container fieldset:disabled {
+      opacity: 0.65;
+    }
+
+    .registration-notice {
+      margin-top: 30px;
+      padding: 20px;
+      background: #f3f6fa;
+      border-radius: 8px;
+    }
+
+    .registration-notice label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-weight: normal;
+    }
+
+    .registration-notice input[type="checkbox"] {
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .status-message {
+      margin-top: 12px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .status-success {
+      color: #166534;
+    }
+
+    .status-error {
+      color: #b91c1c;
+    }
+
+    .security-container {
+      margin-top: 20px;
+      min-height: 65px;
+    }
+
+    .testing-notice {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fed7aa;
+      padding: 15px;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+
+    .registration-fee {
+      font-size: 24px;
+      font-weight: bold;
+      color: #102a43;
+    }
+
+    .registration-container [hidden] {
+      display: none !important;
+    }
+
+    .registration-container .identity-confirmation {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .identity-confirmation input[type="checkbox"] {
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .field-help {
+      font-size: 14px;
+      color: #486581;
+      margin: 8px 0 12px;
+    }
+
+    .review-notice {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fed7aa;
+      padding: 12px;
+      border-radius: 6px;
+      margin: 12px 0;
+    }
+
+    .family-card {
+      border: 1px solid #d5e0e9 !important;
+      border-radius: 8px;
+      padding: 18px !important;
+      margin: 18px 0 !important;
+      background: #f8fafc;
+    }
+    .family-card legend { color: #155b87; font-weight: 700; padding: 0 6px; }
+    .family-card h4 { margin: 22px 0 8px; color: #243b53; }
+    .family-card .remove-family { background: transparent; color: #9a3412; border: 1px solid #f0cbb8; }
+    .family-check {
+      display: flex !important;
+      align-items: flex-start;
+      gap: 9px;
+      font-weight: normal !important;
+    }
+    .family-check input { flex-shrink: 0; margin-top: 5px; }
+    .family-fee-summary {
+      background: #fff;
+      border: 1px solid #d9e3eb;
+      border-radius: 8px;
+      padding: 14px;
+      margin: 14px 0;
+    }
+    @media (max-width: 650px) {
+      .registration-container {
+        margin: 15px;
+        padding: 20px;
+      }
+
+      .registration-container h2 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header class="soba-header">
+  <div class="soba-header-inner">
+
+    <div class="soba-brand">
+
+      <img
+        src="sasse-crest.png"
+        alt="SASSE School Crest"
+        class="soba-emblem"
+      >
+
+      <div class="soba-brand-text">
+        <h1>SOBA Solidarity Global Group</h1>
+        <p>One Brotherhood, One Support System.</p>
+      </div>
+
+    </div>
+
+    <nav aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="register.html">Register</a>
+      <a href="member-login.html">Member Login</a>
+    </nav>
+
+  </div>
+</header>
+
+<main>
+
+<section class="registration-container">
+
+  <h2>Controlled Individual Membership Registration</h2>
+
+  <p>
+    Welcome to SOBA Solidarity Global Group.
+    Select your Sasse class year and alumni name.
+    Your masked matriculation number will be retrieved automatically.
+    Confirm your alumni selection before completing your membership application.
+  </p>
+
+  <!-- CONTROLLED TESTING NOTICE -->
+
+  <div id="testingNotice" class="testing-notice">
+    <strong id="modeNoticeTitle">Restricted individual registration</strong>
+    <p id="modeNoticeText">Public registration remains closed. This form is for the specifically authorized individual only. Submission creates one real pending membership application. You must hold the confidential single-use access code issued by SSGG.</p>
+  </div>
+
+  <noscript>
+    JavaScript must be enabled to use this registration form.
+  </noscript>
+
+  <form id="registrationForm" method="post" autocomplete="off" data-registration-release="controlled-1.0" data-registration-mode="CONTROLLED">
+
+    <!-- STEP 1 -->
+
+    <h3>Step 1 — Confirm Sasse Alumni Record</h3>
+
+    <label for="classYear">Class Year</label>
+
+    <select id="classYear" name="classYear" required disabled>
+      <option value="">Select your class year</option>
+    </select>
+
+    <button
+      type="button"
+      id="loadClassYearsButton"
+      disabled
+    >
+      Load Class Years
+    </button>
+
+    <label for="alumniId">Select Your Name</label>
+
+    <select id="alumniId" name="alumniId" required disabled>
+      <option value="">Select your alumni record</option>
+    </select>
+
+    <button
+      type="button"
+      id="loadAlumniButton"
+      disabled
+    >
+      Load Alumni Records
+    </button>
+
+    <label for="matriculationNumber">
+      Matriculation Number (masked)
+    </label>
+
+    <input
+      type="text"
+      id="matriculationNumber"
+      placeholder="Automatically retrieved"
+      autocomplete="off"
+      aria-describedby="matriculationHelp"
+      readonly
+    >
+
+    <p id="matriculationHelp" class="field-help">
+      Your matriculation number is automatically retrieved and masked for privacy.
+      You do not need to enter it yourself.
+    </p>
+
+    <div id="matriculationConflictNotice" class="review-notice"
+         role="status" aria-live="polite" hidden>
+      Your alumni record requires additional administrator review.
+      You may continue your registration.
+    </div>
+
+    <label class="identity-confirmation" for="alumniIdentityConfirmation">
+      <input type="checkbox" id="alumniIdentityConfirmation"
+             aria-describedby="identityConfirmationHelp" required disabled>
+      I confirm that I am the SOBA identified above.
+    </label>
+
+    <p id="identityConfirmationHelp" class="field-help">
+      Confirming your selection does not verify your identity.
+      Administrator identity verification is still required.
+    </p>
+
+    <button type="button" id="verifyButton" disabled>
+      Confirm Alumni Record
+    </button>
+
+    <button type="button" id="retryAlumniLookupButton" hidden disabled>
+      Retry Alumni Lookup
+    </button>
+
+    <div
+      id="lookupTurnstile"
+      class="security-container"
+    ></div>
+
+    <div
+      id="verificationResult"
+      class="status-message"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <!-- STEP 2 -->
+
+    <fieldset id="personalDetails" disabled>
+
+      <h3>Step 2 — Personal Information</h3>
+
+      <label for="fullName">Full Name</label>
+
+      <input
+        type="text"
+        id="fullName"
+        name="fullName"
+        readonly
+        required
+      >
+
+      <label for="dateOfBirth">Date of Birth</label>
+
+      <input
+        type="date"
+        id="dateOfBirth"
+        name="dateOfBirth"
+        required
+      >
+
+      <label for="email">Email Address</label>
+
+      <input
+        type="email"
+        id="email"
+        name="email"
+        maxlength="254"
+        autocomplete="email"
+        required
+      >
+
+      <label for="phone">Phone Number</label>
+
+      <input
+        type="tel"
+        id="phone"
+        name="phone"
+        maxlength="50"
+        autocomplete="tel"
+        required
+      >
+
+      <label for="address">Residential Address</label>
+
+      <textarea
+        id="address"
+        name="address"
+        rows="3"
+        maxlength="1000"
+        autocomplete="street-address"
+        required
+      ></textarea>
+
+      <label for="city">City</label>
+
+      <input
+        type="text"
+        id="city"
+        name="city"
+        maxlength="150"
+        autocomplete="address-level2"
+        required
+      >
+
+      <label for="country">Country of Residence</label>
+
+      <input
+        type="text"
+        id="country"
+        name="country"
+        maxlength="150"
+        autocomplete="country-name"
+        required
+      >
+
+    </fieldset>
+
+    <!-- STEP 3 -->
+
+    <fieldset id="nextOfKinDetails" disabled>
+
+      <h3>Step 3 — Next of Kin</h3>
+
+      <label for="nextOfKinName">Full Name</label>
+
+      <input
+        type="text"
+        id="nextOfKinName"
+        name="nextOfKinName"
+        maxlength="250"
+        required
+      >
+
+      <label for="relationship">Relationship</label>
+
+      <select
+        id="relationship"
+        name="relationship"
+        required
+      >
+        <option value="">Select relationship</option>
+        <option value="Spouse">Spouse</option>
+        <option value="Child">Child</option>
+        <option value="Parent">Parent</option>
+        <option value="Sibling">Sibling</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <label for="nextOfKinPhone">Phone Number</label>
+
+      <input
+        type="tel"
+        id="nextOfKinPhone"
+        name="nextOfKinPhone"
+        maxlength="50"
+        required
+      >
+
+      <label for="nextOfKinEmail">
+        Email Address (optional)
+      </label>
+
+      <input
+        type="email"
+        id="nextOfKinEmail"
+        name="nextOfKinEmail"
+        maxlength="254"
+      >
+
+      <label for="nextOfKinAddress">
+        Address (optional)
+      </label>
+
+      <textarea
+        id="nextOfKinAddress"
+        name="nextOfKinAddress"
+        rows="3"
+        maxlength="1000"
+      ></textarea>
+
+      <label for="nextOfKinCountry">
+        Country (optional)
+      </label>
+
+      <input
+        type="text"
+        id="nextOfKinCountry"
+        name="nextOfKinCountry"
+        maxlength="150"
+      >
+
+    </fieldset>
+
+    <!-- STEP 4 — FAMILY REGISTRATION -->
+
+    <fieldset id="familyDetails" disabled hidden>
+      <h3>Step 4 — Registration Type</h3>
+
+      <label for="registrationType">How would you like to register?</label>
+      <select id="registrationType" required>
+        <option value="individual_soba" selected>Individual SOBA — €50</option>
+        <option value="soba_family">SOBA with family members — €50 per person</option>
+      </select>
+      <p class="field-help">Eligible family members: spouse, children, parents and siblings. Every applicant has their own membership application and registration fee.</p>
+      <fieldset id="familyPanel" hidden disabled>
+        <div id="familyMembers"></div>
+        <button type="button" id="addFamilyMember" disabled>Add family member</button>
+        <p id="familyLimitHelp" class="field-help">Up to 20 relatives can be included in this initial application. Additional family members can be added later with administrator assistance.</p>
+        <label class="family-check">
+          <input type="checkbox" id="familyAuthorization" required>
+          I am authorized to provide these family members' information and to apply on their behalf. For children, I have the required parent or guardian authorization.
+        </label>
+      </fieldset>
+    </fieldset>
+
+    <template id="familyMemberTemplate">
+      <fieldset class="family-card" data-family-card>
+        <legend data-family-title>Family member</legend>
+        <label>Full name
+          <input type="text" data-field="full_name" required minlength="2" maxlength="250" autocomplete="off">
+        </label>
+        <label>Relationship to sponsoring SOBA
+          <select data-field="relationship" required>
+            <option value="">Select relationship</option>
+            <option value="spouse">Spouse</option>
+            <option value="child">Child</option>
+            <option value="parent">Parent</option>
+            <option value="sibling">Sibling</option>
+          </select>
+        </label>
+        <label>Date of birth
+          <input type="date" data-field="date_of_birth" required>
+        </label>
+        <div data-group="contact_choice" hidden>
+          <label class="family-check">
+            <input type="checkbox" data-field="use_sponsor_contact" disabled>
+            Use the sponsoring SOBA's email address and phone for this child.
+          </label>
+          <p class="field-help">Available for a child under 18 who does not have their own contact details.</p>
+        </div>
+        <fieldset data-group="contact_fields">
+          <label>Email address
+            <input type="email" data-field="email" required maxlength="254" autocomplete="off">
+          </label>
+          <label>Telephone number
+            <input type="tel" data-field="phone" required maxlength="50" autocomplete="off">
+          </label>
+        </fieldset>
+        <label class="family-check">
+          <input type="checkbox" data-field="use_sponsor_address">
+          Use the sponsoring SOBA's residential address.
+        </label>
+        <fieldset data-group="address_fields">
+          <label>Residential address
+            <textarea data-field="address" required maxlength="1000" rows="2"></textarea>
+          </label>
+          <label>City
+            <input type="text" data-field="city" required maxlength="150">
+          </label>
+          <label>Country of residence
+            <input type="text" data-field="country" required maxlength="150">
+          </label>
+        </fieldset>
+        <h4>Next of kin</h4>
+        <label class="family-check">
+          <input type="checkbox" data-field="use_sponsor_as_nok">
+          Use the sponsoring SOBA as this family member's next of kin.
+        </label>
+        <fieldset data-group="nok_fields">
+          <label>Next-of-kin full name
+            <input type="text" data-field="nok_name" required minlength="2" maxlength="250">
+          </label>
+          <label>Next-of-kin relationship
+            <input type="text" data-field="nok_relationship" required maxlength="100">
+          </label>
+          <label>Next-of-kin phone
+            <input type="tel" data-field="nok_phone" required maxlength="50">
+          </label>
+          <label>Next-of-kin email (optional)
+            <input type="email" data-field="nok_email" maxlength="254">
+          </label>
+          <label>Next-of-kin address (optional)
+            <textarea data-field="nok_address" maxlength="1000" rows="2"></textarea>
+          </label>
+          <label>Next-of-kin country (optional)
+            <input type="text" data-field="nok_country" maxlength="150">
+          </label>
+        </fieldset>
+        <button type="button" class="remove-family" data-remove-family>Remove family member</button>
+      </fieldset>
+    </template>
+
+    <!-- STEP 5 -->
+
+    <fieldset id="registrationConfirmation" disabled>
+
+      <div class="registration-notice">
+
+        <h3>Step 4 — Registration Fee and Approval</h3>
+
+        <div class="family-fee-summary" role="status" aria-live="polite">
+          <p id="feeBreakdown">1 applicant × €50.00</p>
+          <p class="registration-fee" id="registrationFeeTotal">€50.00</p>
+        </div>
+        <p id="feeModeNotice">One-time registration fee: €50 for this individual application.</p>
+
+        <p>
+          Membership becomes active only after:
+        </p>
+
+        <ol>
+          <li>Administrator identity verification.</li>
+          <li>Registration fee payment confirmation.</li>
+          <li>Administrator membership approval.</li>
+        </ol>
+
+        <p id="paymentModeNotice">
+          Wait for official SSGG payment instructions. Do not pay through unverified links or submit twice.
+        </p>
+
+        <h3>Privacy and Data Protection</h3>
+
+        <p>
+          SOBA Solidarity Global Group processes the
+          information provided in this form to verify
+          eligibility, administer membership and
+          maintain next-of-kin contact details.
+        </p>
+
+        <p id="privacyModeNotice">
+          Provide only your own confirmed alumni details and next-of-kin information you are authorized to share.
+        </p>
+
+        <label>
+          <input
+            type="checkbox"
+            id="privacyAcknowledgement"
+            name="privacyAcknowledgement"
+            required
+          >
+
+          I have read the information above and
+          understand how my registration information
+          will be used.
+        </label>
+
+      </div>
+
+      <label for="controlledAccessCode">Confidential single-use registration code</label>
+      <input id="controlledAccessCode" type="password" maxlength="64"
+        pattern="[0-9a-f]{64}" autocomplete="off" spellcheck="false" required>
+      <p class="field-help">Enter the 64-character code issued privately by SSGG. Do not share it or include it in a link.</p>
+
+      <div
+        id="registrationTurnstile"
+        class="security-container"
+      ></div>
+
+      <button type="button" id="retryRegistrationSecurityButton" hidden disabled>
+        Retry Registration Security Check
+      </button>
+
+      <button
+        type="submit"
+        id="submitButton"
+        disabled
+      >
+        Submit Controlled Application
+      </button>
+
+    </fieldset>
+
+    <div id="submissionGuard" class="review-notice" role="status"
+         aria-live="polite" hidden></div>
+
+    <div
+      id="registrationResult"
+      class="status-message"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+  </form>
+
+</section>
+
+</main>
+
+<footer>
+  <p>
+    &copy; 2026 SOBA Solidarity Global Group
+  </p>
+</footer>
+
+<!-- Supabase JavaScript Library -->
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+></script>
+
+<!-- Supabase Configuration -->
+
+<script src="js/config.js"></script>
+
+<!-- Registration Logic -->
+
+<script src="js/register-controlled.js?v=1.0.0"></script>
+
+<!-- Cloudflare Turnstile -->
+
+<script
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+  defer
+></script>
+
+</body>
+</html>
