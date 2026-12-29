@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -6,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport"
         content="width=device-width, initial-scale=1.0">
+
+  <meta name="referrer" content="no-referrer">
 
   <title>Member Dashboard | SOBA Solidarity Global Group</title>
 
@@ -70,11 +71,9 @@
       background: #e8edf4;
     }
 
-    .membership-card-preview {
-      width: 100%;
-      height: 850px;
-      border: 0;
-      display: block;
+    #dashboard[hidden],
+    #digital-membership-card[hidden] {
+      display: none !important;
     }
 
     @media (max-width: 650px) {
@@ -91,9 +90,6 @@
         font-size: 18px;
       }
 
-      .membership-card-preview {
-        height: 650px;
-      }
     }
   </style>
 </head>
@@ -152,7 +148,7 @@
 
   <!-- Member information panels -->
 
-  <div class="cards hidden" id="dashboard">
+  <div class="cards hidden" id="dashboard" hidden>
 
     <section class="panel">
       <h2>Membership</h2>
@@ -171,33 +167,15 @@
 
   </div>
 
-  <!-- Digital membership card -->
-
+  <!-- Card loading withheld until the independent card page is validated. -->
   <section
     id="digital-membership-card"
     class="panel"
     style="margin-top:32px;"
+    hidden
   >
-
     <h2>My Digital Membership Card</h2>
-
-    <p>
-      View your SOBA Solidarity membership card below.
-    </p>
-
-    <iframe
-      src="member-card.html?preview=1"
-      title="SOBA Digital Membership Card"
-      class="membership-card-preview"
-      loading="lazy">
-    </iframe>
-
-    <p>
-      <a class="button" href="member-card.html">
-        Open, Print or Save Membership Card
-      </a>
-    </p>
-
+    <p class="muted">Digital membership card access is pending security validation.</p>
   </section>
 
 </main>
@@ -208,7 +186,7 @@
 
 <script
   type="module"
-  src="js/member-dashboard.js">
+  src="js/member-dashboard.js?v=2.0.0">
 </script>
 
 </body>
