@@ -1,4 +1,4 @@
-// SSGG Admin V2.2 — audited membership decisions (SL-DB-006A)
+// SSGG Admin V2.3 — distinct login email and TEST-only invitation preview (SL-DB-007A)
 document.addEventListener("DOMContentLoaded", async () => {
   // -----------------------------------------
   // ADMIN AUTHENTICATION CHECK
@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let members = [];
   const rejectionInProgress = new Set();
+  const loginActionsInProgress = new Set();
 
   async function loadMembers() {
     tableBody.innerHTML = `
@@ -165,6 +166,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   function isPendingApplication(member) {
     return member?.raw_status === "pending" &&
       member.membership_status === "application_submitted";
+  }
+
+  function canReviewLogin(member) {
+    return isPendingApplication(member) || (
+      member?.raw_status === "active" &&
+      member.membership_status === "active" &&
+      member.verification_status === "verified" &&
+      member.payment_status === "paid"
+    );
+  }
+
+  function renderLoginActions(member) {
+    if (!canReviewLogin(member)) return "";
+    const id = escapeHtml(member.id);
+    return `
+      <div class="portal-controls">
+        <button type="button" class="login-email-btn" data-member-id="${id}">
+          Review Login Email
+        </button>
+        <button type="button" class="invite-login-btn" data-member-id="${id}">
+          Preview Login (TEST)
+        </button>
+      </div>
+    `;
   }
 
   function rejectionBlock(member) {
@@ -416,25 +441,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${rejectionBlock(member) ? `<span class="verification-hint">${escapeHtml(rejectionBlock(member))}</span>` : ""}
               `
               : member.status === "active"
-              ? `
-                <span>Approved</span>
-                ${
-                  member.verification_status === "verified" &&
-                  member.payment_status === "paid" &&
-                  member.membership_status === "active"
-                    ? `
-                      <button
-                        type="button"
-                        class="invite-login-btn"
-                        data-member-id="${escapeHtml(member.id)}">
-                        Send Login Invitation
-                      </button>
-                    `
-                    : ""
-                }
-              `
-              : `<span>Rejected</span>`
+              ? "<span>Approved</span>"
+              : "<span>Rejected</span>"
           }
+          ${renderLoginActions(member)}
         </td>
 
         <td>${escapeHtml(registrationDate)}</td>
@@ -533,6 +543,146 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // -----------------------------------------
+  // INDIVIDUAL PORTAL LOGIN — ADMINISTRATOR REVIEW
+  // -----------------------------------------
+  async function reviewLoginEmail(memberId, button) {
+    const member = getMember(memberId);
+    if (!Number.isSafeInteger(memberId) || memberId <= 0 ||
+        !canReviewLogin(member) || button.disabled) return;
+    const key = String(memberId);
+    if (loginActionsInProgress.has(key)) return;
+    loginActionsInProgress.add(key);
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = "Checking...";
+    try {
+      const { data: state, error } = await supabaseClient.rpc(
+        "admin_get_member_login_email", { p_member_id: memberId }
+      );
+      if (error || !state || String(state.member_id) !== key ||
+          typeof state.auth_linked !== "boolean" ||
+          typeof state.manual_review_required !== "boolean" ||
+          !Object.hasOwn(state, "invitation_status") ||
+          !Object.hasOwn(state, "login_email") ||
+          (state.login_email !== null && typeof state.login_email !== "string")) {
+        alert("Unable to confirm login email status. No changes were made.");
+        return;
+      }
+
+      const current = state.login_email || "";
+      if (state.auth_linked || state.invitation_status !== null ||
+          state.manual_review_required) {
+        alert(
+          "Login email: " + (current || "Not assigned") + "\n" +
+          "Invitation status: " + (state.invitation_status || "Not recorded") + "\n" +
+          "An existing account, invitation or review hold must be reconciled before editing."
+        );
+        return;
+      }
+
+      const entered = prompt(
+        "Individual login email for " + (member.full_name || member.membership_number) +
+        "\nCurrent: " + (current || "Not assigned") +
+        "\n\nEnter a distinct email controlled by this individual. " +
+        "The ordinary contact email remains unchanged. Cancel to leave it unchanged.",
+        current
+      );
+      if (entered === null) return;
+      const email = entered.trim().toLowerCase();
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        alert("Enter a valid individual login email address.");
+        return;
+      }
+      if (email === current) {
+        alert("No login email changes to save.");
+        return;
+      }
+      if (!confirm(
+        "Confirm that you independently reviewed this individual's identity and control of " +
+        email + ", and that it is intended for this person's individual login. " +
+        "Do not use a shared household mailbox for independent logins. " +
+        "No account or email will be created by saving this address."
+      )) return;
+
+      const inputNotes = prompt("Record the basis of your independent review (5–500 characters). Do not include passwords, identity document numbers or secret values.");
+      if (inputNotes === null) return;
+      const notes = inputNotes.trim();
+      if (notes.length < 5 || notes.length > 500) {
+        alert("Review notes must contain 5–500 characters.");
+        return;
+      }
+
+      button.textContent = "Saving...";
+      const { data, error: saveError } = await supabaseClient.rpc(
+        "admin_set_member_login_email", {
+          p_member_id: memberId,
+          p_login_email: email,
+          p_mailbox_control_confirmed: true,
+          p_review_notes: notes
+        }
+      );
+      if (saveError || ![
+        "Individual login address assigned successfully",
+        "Login address already assigned"
+      ].includes(data)) {
+        alert("Login email outcome could not be confirmed. Review the current login status before retrying." +
+              (saveError?.message ? "\n" + saveError.message : ""));
+        return;
+      }
+      alert(data + ". No login account or invitation was created.");
+    } catch (_) {
+      alert("Login email outcome could not be confirmed. Review the current login status before retrying.");
+    } finally {
+      loginActionsInProgress.delete(key);
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
+  async function previewLoginInvitation(memberId, button) {
+    const member = getMember(memberId);
+    if (!Number.isSafeInteger(memberId) || memberId <= 0 ||
+        !canReviewLogin(member) || button.disabled) return;
+    const key = String(memberId);
+    if (loginActionsInProgress.has(key)) return;
+    loginActionsInProgress.add(key);
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = "Checking...";
+    try {
+      // This release has no live-send path. If server mode changes, its
+      // explicit mode handshake rejects this request instead of sending.
+      const { data, error } = await supabaseClient.functions.invoke(
+        "hyper-task",
+        { body: { member_id: memberId, expected_mode: "TEST" } }
+      );
+      if (error || !data || data.version !== "SL-INV-2.0" ||
+          data.mode !== "TEST" || data.validation_only !== true ||
+          data.success !== false || typeof data.eligible !== "boolean" ||
+          data.account_created !== false || data.invitation_queued !== false ||
+          data.email_sent !== false) {
+        alert("Invitation preview could not be verified as TEST-only. Stop and review the Edge Function mode and version.");
+        return;
+      }
+      const reason = typeof data.message === "string" ? data.message :
+        (data.eligible ? "Eligible for a first invitation" : "Not eligible for invitation");
+      alert(
+        "SSGG LOGIN INVITATION — TEST ONLY\n\n" +
+        "Eligible: " + (data.eligible ? "Yes" : "No") + "\n" +
+        "Individual login email assigned: " +
+          (data.individual_login_email_assigned === true ? "Yes" : "No") + "\n" +
+        reason + "\n\nNo login account was created and no invitation was sent."
+      );
+    } catch (_) {
+      alert("Unable to confirm TEST-only preview. No live invitation should be attempted.");
+    } finally {
+      loginActionsInProgress.delete(key);
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
+  // -----------------------------------------
   // ADMIN ACTIONS
   // -----------------------------------------
 
@@ -543,96 +693,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const paymentButton = event.target.closest(".confirm-payment-btn");
     const rejectButton = event.target.closest(".reject-btn");
     const inviteButton = event.target.closest(".invite-login-btn");
+    const loginEmailButton = event.target.closest(".login-email-btn");
 
-    // -----------------------------------------
-    // SEND MEMBER LOGIN INVITATION
-    // -----------------------------------------
-
+    if (loginEmailButton) {
+      await reviewLoginEmail(Number(loginEmailButton.dataset.memberId), loginEmailButton);
+      return;
+    }
     if (inviteButton) {
-      const memberId = Number(inviteButton.dataset.memberId);
-
-      if (!Number.isSafeInteger(memberId) || memberId <= 0) {
-        alert("Invalid member ID.");
-        return;
-      }
-
-      const member = members.find(m => m.id === memberId);
-
-      if (
-        !member ||
-        member.status !== "active" ||
-        member.membership_status !== "active" ||
-        member.verification_status !== "verified" ||
-        member.payment_status !== "paid"
-      ) {
-        alert("This member is not eligible for an invitation.");
-        return;
-      }
-
-      if (!confirm(
-        `Send a member login invitation to ${member.full_name}?`
-      )) {
-        return;
-      }
-
-      inviteButton.disabled = true;
-      const originalLabel = inviteButton.textContent;
-      inviteButton.textContent = "Sending...";
-
-      try {
-        const { data, error } = await supabaseClient.functions.invoke(
-          "hyper-task",
-          { body: { member_id: memberId } }
-        );
-
-        if (error) {
-          let detail = error.message || "Unknown error";
-
-          if (
-            error.context &&
-            typeof error.context.json === "function"
-          ) {
-            try {
-              const response = await error.context.json();
-              detail =
-                response.error ||
-                response.message ||
-                detail;
-            } catch (_) {
-              // Response may not be JSON.
-            }
-          }
-
-          throw new Error(detail);
-        }
-
-        if (!data?.success) {
-          alert(
-            data?.message ||
-            data?.error ||
-            "Invitation not sent."
-          );
-          return;
-        }
-
-        alert(
-          "Invitation submitted to the email provider. " +
-          "Check Resend delivery status."
-        );
-
-      } catch (err) {
-        console.error("Member invitation failed:", err);
-
-        alert(
-          "Unable to send invitation: " +
-          (err.message || "Unknown error")
-        );
-
-      } finally {
-        inviteButton.disabled = false;
-        inviteButton.textContent = originalLabel;
-      }
-
+      await previewLoginInvitation(Number(inviteButton.dataset.memberId), inviteButton);
       return;
     }
 
