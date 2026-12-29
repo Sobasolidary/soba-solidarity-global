@@ -1,4 +1,4 @@
-// SSGG member dashboard v2.0 — SL-WF-003C.
+// SSGG member dashboard v2.1 — SL-WF-003D.
 // Read-only member portal. The database RLS remains the access control boundary.
 import {
   supabase, page, notice, getApprovedMember, signOutLocal, busy, $
@@ -6,6 +6,8 @@ import {
 
 const dashboard = $('#dashboard');
 const card = $('#digital-membership-card');
+const previewHost = $('#card-preview');
+const cardLink = $('#open-card');
 const welcome = $('#welcome');
 const logout = $('#logout');
 const membership = $('#membership');
@@ -21,6 +23,8 @@ function clearPrivate() {
   dashboard.hidden = true;
   dashboard.classList.add('hidden');
   card.hidden = true;
+  previewHost.replaceChildren();
+  cardLink.removeAttribute('href');
   membership.replaceChildren();
   contact.replaceChildren();
   kinPanel.replaceChildren();
@@ -97,7 +101,17 @@ function renderMember(member, kin) {
   currentUserId = member.auth_user_id;
   dashboard.classList.remove('hidden');
   dashboard.hidden = false;
-  // This is a notice only. No card iframe, URL or card request is initiated.
+  // Create the card iframe only after the dashboard eligibility and ownership
+  // checks have completed. The card page itself rechecks the member session.
+  const iframe = document.createElement('iframe');
+  iframe.className = 'membership-card-preview';
+  iframe.title = 'SOBA Digital Membership Card';
+  iframe.referrerPolicy = 'no-referrer';
+  iframe.loading = 'lazy';
+  const cardUrl = page('member-card.html?v=2.0.0');
+  iframe.src = cardUrl + '&preview=1';
+  previewHost.replaceChildren(iframe);
+  cardLink.href = cardUrl;
   card.hidden = false;
 }
 
